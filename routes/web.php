@@ -505,7 +505,6 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
         Route::post('invoice-templates-preview', [\App\Http\Controllers\InvoiceTemplateController::class, 'preview'])->name('invoice-templates.preview');
 
         // Changelog Management
-        Route::post('changelog', [\App\Http\Controllers\ChangelogController::class, 'store'])->name('changelog.store');
         Route::delete('changelog/{changelog}', [\App\Http\Controllers\ChangelogController::class, 'destroy'])->name('changelog.destroy');
     });
 

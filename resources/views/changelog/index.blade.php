@@ -19,9 +19,6 @@
                 <h2>Riwayat Pembaruan</h2>
                 <p class="page-subtitle">Versi terpasang <span class="font-mono font-semibold">{{ $currentVersion }}</span> · perubahan per versi, terbaru di atas.</p>
             </div>
-            @canroute('changelog.store')
-                <button type="button" x-data @click="$dispatch('open-modal', 'add-changelog')" class="btn-secondary btn-sm">Tambah catatan manual</button>
-            @endcanroute
         </div>
     </x-slot>
 
@@ -55,8 +52,10 @@
                         <span class="ml-auto text-xs text-surface-500 dark:text-surface-400">
                             {{ $log->release_date ? \Carbon\Carbon::parse($log->release_date)->locale('id')->translatedFormat('d F Y') : '' }}
                         </span>
-                        @if(auth()->user()->isAdministrator())
-                            <form action="{{ route('changelog.destroy', $log) }}" method="POST" onsubmit="return confirm('Hapus catatan versi {{ $log->version }}?')">
+                        {{-- Hanya entri yatim (tidak ada di CHANGELOG.md, mis. sisa penomoran lama) yang bisa dihapus --}}
+                        @if(auth()->user()->isAdministrator() && ! in_array($log->version, $fileVersions, true))
+                            <span class="badge-gray" title="Versi ini tidak ada di CHANGELOG.md">Tidak ada di riwayat rilis</span>
+                            <form action="{{ route('changelog.destroy', $log) }}" method="POST" onsubmit="return confirm('Hapus catatan versi {{ $log->version }}? Versi ini tidak ada di riwayat rilis.')">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="text-xs text-surface-400 hover:text-rose-600" title="Hapus catatan">Hapus</button>
@@ -90,44 +89,4 @@
         <div>{{ $changelogs->links() }}</div>
     </div>
 
-    @canroute('changelog.store')
-    <x-modal name="add-changelog" focusable>
-        <form method="post" action="{{ route('changelog.store') }}" class="p-6 space-y-4">
-            @csrf
-            <h2 class="text-lg font-semibold text-surface-900 dark:text-white">Tambah catatan manual</h2>
-            <p class="text-xs text-surface-500">Catatan otomatis disusun dari riwayat commit. Gunakan ini hanya untuk versi di luar riwayat git.</p>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label for="version" class="label">Versi</label>
-                    <input id="version" name="version" class="input font-mono" placeholder="v1.0.1" required>
-                </div>
-                <div>
-                    <label for="release_date" class="label">Tanggal rilis</label>
-                    <input id="release_date" name="release_date" type="date" class="input" value="{{ date('Y-m-d') }}" required>
-                </div>
-            </div>
-            <div>
-                <label for="title" class="label">Judul</label>
-                <input id="title" name="title" class="input" placeholder="Ringkasan rilis" required>
-            </div>
-            <div>
-                <label for="type" class="label">Kategori</label>
-                <select id="type" name="type" class="input">
-                    <option value="feature">Fitur baru</option>
-                    <option value="fix">Perbaikan</option>
-                    <option value="improvement">Peningkatan</option>
-                    <option value="security">Keamanan</option>
-                </select>
-            </div>
-            <div>
-                <label for="description" class="label">Rincian (satu per baris)</label>
-                <textarea id="description" name="description" rows="5" class="input !h-auto" required></textarea>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button type="button" x-on:click="$dispatch('close')" class="btn-ghost">Batal</button>
-                <button class="btn-primary">Simpan</button>
-            </div>
-        </form>
-    </x-modal>
-    @endcanroute
 </x-app-layout>

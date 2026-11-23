@@ -64,4 +64,21 @@ class ChangelogTest extends TestCase
             ->assertSeeInOrder(['v90.10.0', 'Sepuluh', 'v90.9.0', 'Sembilan'])
             ->assertSee('Versi terpasang');
     }
+
+    public function test_manual_add_removed_and_only_orphans_can_be_deleted(): void
+    {
+        $admin = User::factory()->create(['role' => 'administrator', 'is_active' => true]);
+        $official = Changelog::create(['version' => 'v1.5.185', 'title' => 't', 'description' => 'x', 'type' => 'fix', 'release_date' => '2026-11-18']);
+        $orphan = Changelog::create(['version' => 'v90.1.0', 'title' => 't', 'description' => 'x', 'type' => 'fix', 'release_date' => '2026-01-01']);
+
+        // Catatan Rilis disusun otomatis dari CHANGELOG.md: tidak ada lagi tambah manual
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('changelog.store'));
+        $this->actingAs($admin)->get(route('changelog.index'))->assertOk()
+            ->assertDontSee('Tambah catatan manual')->assertSee('Tidak ada di riwayat rilis');
+
+        $this->delete(route('changelog.destroy', $official))->assertSessionHas('error');
+        $this->assertNotNull($official->fresh());
+        $this->delete(route('changelog.destroy', $orphan))->assertSessionHas('success');
+        $this->assertNull($orphan->fresh());
+    }
 }

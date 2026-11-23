@@ -16,7 +16,7 @@
 | **Template / Broadcast / Riwayat Pesan** | Template WhatsApp (tagihan, pengingat, isolir, OTP, …), kirim broadcast, riwayat pengiriman. |
 | **Log Aktivitas** | Siapa mengubah apa & kapan (nilai lama → baru; data rahasia disamarkan). **Masa simpan log** di halaman yang sama (lihat di bawah). |
 | **Sistem & Log** | Log server dan pembaruan sistem. |
-| **Catatan Rilis** | Perubahan per versi (disusun otomatis dari riwayat rilis). |
+| **Catatan Rilis** | Perubahan per versi, disusun otomatis dari riwayat rilis (`CHANGELOG.md`); tidak ada isian manual. Administrator hanya bisa menghapus entri yatim yang tidak ada di riwayat rilis (mis. sisa penomoran lama). |
 | **Backup & Restore** | Backup database harian (02:30) dan unduh/pulihkan. Simpan salinan di luar server. |
 
 ## Pajak & Tutup Buku

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Changelog;
-use Illuminate\Http\Request;
 
 class ChangelogController extends Controller
 {
@@ -33,37 +32,9 @@ class ChangelogController extends Controller
             $all->forPage(request()->integer('page', 1), 15)->values(), $all->count(), 15,
             request()->integer('page', 1), ['path' => request()->url()]);
         $currentVersion = $formattedVersion;
+        $fileVersions = self::fileVersions();
 
-        return view('changelog.index', compact('changelogs', 'currentVersion'));
-    }
-
-    /**
-     * Store a newly created changelog in storage.
-     */
-    public function store(Request $request)
-    {
-        // Security check: Only administrators can create changelogs
-        if (!auth()->user()->isAdministrator()) {
-            abort(403);
-        }
-
-        $request->validate([
-            'version' => 'required|string|unique:changelogs',
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'type' => 'required|string|in:feature,fix,improvement,security',
-            'release_date' => 'required|date',
-        ]);
-
-        Changelog::create([
-            'version' => $request->version,
-            'title' => $request->title,
-            'description' => $request->description,
-            'type' => $request->type,
-            'release_date' => $request->release_date,
-        ]);
-
-        return redirect()->back()->with('success', 'Catatan pembaruan ditambahkan.');
+        return view('changelog.index', compact('changelogs', 'currentVersion', 'fileVersions'));
     }
 
     /**
@@ -75,7 +46,23 @@ class ChangelogController extends Controller
             abort(403);
         }
 
+        // Catatan Rilis disusun otomatis dari CHANGELOG.md; versi resmi akan muncul lagi saat sinkron,
+        // jadi hanya entri yatim (tidak ada di file, mis. sisa penomoran lama) yang boleh dihapus.
+        if (in_array($changelog->version, self::fileVersions(), true)) {
+            return redirect()->back()->with('error', "Versi {$changelog->version} ada di riwayat rilis (CHANGELOG.md) dan tidak bisa dihapus.");
+        }
+
         $changelog->delete();
         return redirect()->back()->with('success', 'Catatan pembaruan dihapus.');
+    }
+
+    /** @return list<string> versi (format "v1.2.3") yang tercatat di CHANGELOG.md */
+    private static function fileVersions(): array
+    {
+        $path = base_path('CHANGELOG.md');
+
+        return is_file($path)
+            ? array_column(app(\App\Support\ChangelogBuilder::class)->parseMarkdown(file_get_contents($path)), 'version')
+            : [];
     }
 }
