@@ -238,7 +238,7 @@ class GenieACSService
 
         $task = ['name' => 'setParameterValues', 'parameterValues' => $prep['values']];
         try {
-            $res = $this->pushTask($deviceId, $task, 15, true, 8000);
+            $res = $this->pushTask($deviceId, $task, 15, true, 8000, true);
         } catch (Exception $e) {
             if (str_contains($e->getMessage(), 'cURL error 28') || stripos($e->getMessage(), 'timed out') !== false) {
                 return ['state' => 'queued', 'message' => 'Perintah terkirim; modem sedang memprosesnya.', 'skipped' => $prep['skipped'], 'sent' => $sent];
@@ -326,21 +326,29 @@ class GenieACSService
     {
         $task = ['name' => 'refreshObject', 'objectName' => rtrim($rootObject, '.')];
         try {
-            $res = $this->pushTask($deviceId, $task, 12, true, 3000);
+            $res = $this->pushTask($deviceId, $task, 12, true, 3000, true);
 
             return ($res['data']['_id'] ?? null) && empty($res['data']['fault']) && ($res['status'] ?? 200) === 200 ? 'done' : 'queued';
         } catch (Exception $e) {
-            // Balasan habis waktu: anggap terkirim bila perintahnya memang sudah ada di antrean modem
+            // Balasan habis waktu. NBI GenieACS hanya memakai `timeout` untuk menunggu sesi modem dimulai; begitu
+            // modem tersambung, NBI menahan balasan sampai sesi selesai (hingga 120 detik) — membaca seluruh
+            // parameter modem lambat (mis. Huawei HG8546M) bisa jauh di atas 12 detik. Perintahnya sudah tercatat:
+            // masih di antrean = sedang/akan diproses; sudah hilang dari antrean = selesai (GenieACS hanya
+            // menghapus tugas yang berhasil; tugas gagal tetap di antrean bersama faultnya).
             $timedOut = str_contains($e->getMessage(), 'cURL error 28') || stripos($e->getMessage(), 'timed out') !== false;
             if ($timedOut) {
                 try {
-                    foreach ((array) ($this->getTasks($deviceId)['data'] ?? []) as $t) {
-                        if (($t['name'] ?? '') === 'refreshObject' && ($t['objectName'] ?? '') === $task['objectName']) {
-                            return 'queued';
-                        }
-                    }
+                    $tasks = (array) ($this->getTasks($deviceId)['data'] ?? []);
                 } catch (Exception) {
+                    throw $e;
                 }
+                foreach ($tasks as $t) {
+                    if (($t['name'] ?? '') === 'refreshObject' && ($t['objectName'] ?? '') === $task['objectName']) {
+                        return 'queued';
+                    }
+                }
+
+                return 'done';
             }
             throw $e;
         }
@@ -848,8 +856,9 @@ class GenieACSService
      * @param int    $phpTimeout  PHP HTTP client timeout in seconds
      * @param bool   $connectionRequest  Whether to also send a connection request to wake the device
      * @param int    $genieTimeoutMs  How long GenieACS should wait for device response (in milliseconds). 0 = don't wait.
+     * @param bool   $timeoutExpected  Caller handles a timed-out reply itself (task is already queued) → logged as warning, not error.
      */
-    public function pushTask(string $deviceId, array $task, int $phpTimeout = 30, bool $connectionRequest = true, int $genieTimeoutMs = 5000)
+    public function pushTask(string $deviceId, array $task, int $phpTimeout = 30, bool $connectionRequest = true, int $genieTimeoutMs = 5000, bool $timeoutExpected = false)
     {
         $endpoint = "devices/" . rawurlencode($deviceId) . "/tasks";
         
@@ -865,13 +874,13 @@ class GenieACSService
             $endpoint .= '?' . implode('&', $queryParts);
         }
         
-        return $this->request('POST', $endpoint, $task, $phpTimeout);
+        return $this->request('POST', $endpoint, $task, $phpTimeout, $timeoutExpected);
     }
 
     /**
      * Helper to perform HTTP requests.
      */
-    protected function request(string $method, string $endpoint, array $data = [], int $timeout = 60)
+    protected function request(string $method, string $endpoint, array $data = [], int $timeout = 60, bool $timeoutExpected = false)
     {
         if (!$this->baseUrl) {
             throw new Exception('Alamat server GenieACS belum diisi.');
@@ -929,9 +938,14 @@ class GenieACSService
             });
 
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
-            Log::error("GenieACS Request Exception: " . $e->getMessage());
             // Teks "cURL error 28 / timed out" dipertahankan: dipakai untuk mengenali waktu habis (refresh/kirim parameter)
             $timedOut = str_contains($e->getMessage(), 'cURL error 28') || stripos($e->getMessage(), 'timed out') !== false;
+            if ($timedOut && $timeoutExpected) {
+                // Bukan galat: perintah sudah di antrean, NBI hanya menahan balasan selama modem memprosesnya
+                Log::warning("GenieACS menahan balasan > {$timeout} detik (modem masih memproses perintah): {$url}");
+            } else {
+                Log::error("GenieACS Request Exception: " . $e->getMessage());
+            }
             throw new Exception($timedOut
                 ? "GenieACS tidak menjawab dalam {$timeout} detik (cURL error 28, timed out)."
                 : 'Tidak bisa terhubung ke GenieACS di ' . $this->baseUrl . '. Periksa alamat, port & jaringan server. (' . \Illuminate\Support\Str::limit($e->getMessage(), 120) . ')', 0, $e);

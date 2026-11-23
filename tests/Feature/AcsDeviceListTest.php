@@ -93,6 +93,32 @@ class AcsDeviceListTest extends TestCase
             ->assertOk()->assertJson(['success' => true])->assertJsonFragment(['message' => 'Perintah sinkron terkirim. Modem sedang membaca ulang datanya (bisa ±1 menit) — muat ulang halaman setelahnya.']);
     }
 
+    public function test_sync_timeout_after_task_finished_reports_done_without_error_log(): void
+    {
+        $server = AcsServer::create(['name' => 'Pusat', 'url' => 'http://acs.test', 'is_active' => true]);
+        $id = '00259E-HG8546M-HWTC1';
+        Http::fake(function (HttpRequest $r) {
+            if ($r->method() === 'POST') {
+                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out after 12001 milliseconds with 0 bytes received');
+            }
+            if (str_contains($r->url(), '/tasks')) {
+                return Http::response([]); // sinkron sudah selesai → tugas sudah dihapus GenieACS
+            }
+
+            return Http::response([$this->device('HWTC1', 'x', 1)]);
+        });
+        \Illuminate\Support\Facades\Log::spy();
+        $this->actingAs(User::factory()->create(['role' => 'teknisi', 'is_active' => true]));
+
+        // Dulu: galat "GenieACS tidak menjawab dalam 12 detik" + log ERROR padahal sinkron berhasil
+        $this->postJson(route('acs-servers.refresh-device', ['deviceId' => $id]), ['server_id' => $server->id])
+            ->assertOk()->assertJson(['success' => true])
+            ->assertJsonFragment(['message' => 'Data modem sudah diperbarui — muat ulang halaman untuk melihatnya.']);
+
+        \Illuminate\Support\Facades\Log::shouldNotHaveReceived('error');
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->withArgs(fn ($m) => str_contains($m, 'menahan balasan'));
+    }
+
     public function test_detail_page_renders_all_tabs(): void
     {
         $server = AcsServer::create(['name' => 'Pusat', 'url' => 'http://acs.test', 'is_active' => true]);

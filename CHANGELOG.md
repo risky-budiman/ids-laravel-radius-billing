@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.6.1] - 2026-11-24
+
+### Perbaikan
+- **genieacs:** Sync timeouts logged as errors and reported as failures
+
 ## [v1.6.0] - 2026-11-24
 
 ### Fitur baru

@@ -42,6 +42,7 @@ Yang dipulihkan: status, aktif/tidak, tanggal isolir & tanggal berhenti asli, da
 |---|---|
 | *Tidak bisa terhubung ke GenieACS di …* | Server aplikasi tidak bisa membuka alamat NBI (biasanya port 7557). Periksa alamat & port di **Server ACS**, firewall dan routing ke server GenieACS. |
 | *GenieACS tidak menjawab dalam N detik* | Server sibuk atau modem sedang diproses. Untuk ubah Wi-Fi/PPPoE ini berarti **perintah sudah masuk antrean** — cek tab Antrean di detail modem. |
+| Log `GenieACS Request Exception: cURL error 28 … 12001 milliseconds with 0 bytes received … /tasks?timeout=3000&connection_request` | Dari tombol **Sinkron data** sebelum versi ini: modem merespons, tetapi NBI GenieACS menahan balasan sampai modem selesai membaca semua parameternya (bisa >12 detik, hingga 120 detik). Bukan gangguan — perintahnya tetap jalan. Sekarang dicatat sebagai *warning* "GenieACS menahan balasan …". Bila sinkron memang tidak pernah selesai, cek tab Antrean (fault) dan log `genieacs-cwmp`. |
 | *GenieACS meminta login* / *Login NBI GenieACS ditolak* | NBI dilindungi Basic Auth: isi/perbaiki username & password NBI di **Server ACS**. |
 | *Data tidak ditemukan di GenieACS (HTTP 404)* | Modem sudah dihapus dari GenieACS atau ID perangkat berubah (ganti modem). Muat ulang daftar perangkat. |
 | *GenieACS mengalami galat (HTTP 5xx)* | Galat di server GenieACS; periksa log layanan `genieacs-nbi`. |
