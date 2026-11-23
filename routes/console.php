@@ -23,6 +23,8 @@ Schedule::command('logs:prune')->dailyAt('03:45')->withoutOverlapping(120);
 Schedule::command('app:calculate-depreciation')->lastDayOfMonth('23:00')->withoutOverlapping(60)
     ->when(fn () => \App\Services\Finance\DepreciationService::enabled());
 Schedule::command('customer:check-grace-period')->everyMinute();
+// Fitur opsional Kunci sesi: lepas kunci login PPPoE yang sudah habis waktunya (tidak ada kunci = tidak melakukan apa pun)
+Schedule::command('radius:release-session-locks')->everyMinute()->withoutOverlapping(5);
 
 // Pemantauan NOC (status & sinyal ONU + peringatan Telegram/WhatsApp): NONAKTIF bawaan.
 // Diaktifkan & diatur intervalnya di Integrasi › NOC Bot (setting noc_monitor_interval: 5/10/15/30/60 menit).

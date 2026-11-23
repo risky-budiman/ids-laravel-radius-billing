@@ -115,6 +115,7 @@
                         <option value="paid" @selected(request('status') == 'paid')>Lunas</option>
                         <option value="unpaid" @selected(request('status') == 'unpaid')>Belum bayar</option>
                         <option value="written_off" @selected(request('status') == 'written_off')>Dihapus buku</option>
+                        <option value="merged" @selected(request('status') == 'merged')>Digabung</option>
                     </select>
                 </div>
                 <div class="md:col-span-2 flex gap-2">
@@ -178,6 +179,11 @@
                                         <span class="badge-success">Lunas</span>
                                     @elseif($invoice->status == 'written_off')
                                         <span class="badge-gray" title="{{ $invoice->write_off_reason }}">Dihapus buku</span>
+                                    @elseif($invoice->status == 'merged')
+                                        <span class="badge-gray">Digabung</span>
+                                        @if($invoice->mergedInto)
+                                            <a href="{{ route('invoices.show', $invoice->mergedInto) }}" target="_blank" class="mt-0.5 block font-mono text-[11px] text-primary-600 hover:underline dark:text-primary-400">→ {{ $invoice->mergedInto->invoice_number }}</a>
+                                        @endif
                                     @elseif($isOverdue)
                                         <span class="badge-danger">Terlambat</span>
                                     @else
@@ -218,6 +224,8 @@ Alasan:'); if (!r) return false; this.reason.value = r;">
                                                     </button>
                                                 </form>
                                             @endif
+                                        @elseif($invoice->status == 'merged')
+                                            {{-- Tunggakan tergabung: dibayar/diubah lewat invoice penampungnya --}}
                                         @elseif($invoice->status == 'written_off')
                                             @if(auth()->user()->hasRole(['administrator', 'admin']))
                                                 <form action="{{ route('invoices.write-off.destroy', $invoice) }}" method="POST" class="inline">

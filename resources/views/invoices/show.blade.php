@@ -224,6 +224,8 @@
                         <div class="no">{{ $invoice->invoice_number }}</div>
                         @if($invoice->status === 'written_off')
                             <span class="badge badge-unpaid">Dihapus buku</span>
+                        @elseif($invoice->status === 'merged')
+                            <span class="badge badge-unpaid">Digabung ke {{ $invoice->mergedInto?->invoice_number }}</span>
                         @elseif($isPaid)
                             <span class="badge badge-paid">Lunas</span>
                         @elseif($isOverdue)
@@ -291,6 +293,12 @@
                         @if((float) $invoice->tax_amount > 0)
                             <div class="t-row"><span>{{ $taxLabel }}</span><span>{{ $n($invoice->tax_amount) }}</span></div>
                         @endif
+                        @if((float) $invoice->late_fee > 0)
+                            <div class="t-row"><span>Denda keterlambatan</span><span>{{ $n($invoice->late_fee) }}</span></div>
+                        @endif
+                        @if((float) $invoice->carried_over_amount > 0)
+                            <div class="t-row"><span>Tunggakan sebelumnya ({{ $invoice->mergedInvoices->pluck('invoice_number')->implode(', ') }})</span><span>{{ $n($invoice->carried_over_amount) }}</span></div>
+                        @endif
                         <div class="t-grand"><span>Total</span><span>Rp {{ $n($invoice->amount) }}</span></div>
                         <div class="terbilang">{{ ucfirst(\App\Services\AccountingService::terbilang($invoice->amount)) }} rupiah</div>
                     </div>
@@ -350,6 +358,12 @@
                 @endif
                 @if((float) $invoice->tax_amount > 0)
                     <tr><td>{{ $taxLabel }}</td><td class="r">{{ $n($invoice->tax_amount) }}</td></tr>
+                @endif
+                @if((float) $invoice->late_fee > 0)
+                    <tr><td>Denda</td><td class="r">{{ $n($invoice->late_fee) }}</td></tr>
+                @endif
+                @if((float) $invoice->carried_over_amount > 0)
+                    <tr><td>Tunggakan</td><td class="r">{{ $n($invoice->carried_over_amount) }}</td></tr>
                 @endif
             </table>
             <div class="hr"></div>

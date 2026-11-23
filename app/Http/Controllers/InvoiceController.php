@@ -25,7 +25,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Invoice::with('customer.package')->orderBy('created_at', 'desc');
+        $query = Invoice::with(['customer.package', 'mergedInto:id,invoice_number'])->orderBy('created_at', 'desc');
 
         if ($request->has('search')) {
             $search = $request->get('search');
@@ -154,6 +154,12 @@ class InvoiceController extends Controller
     // Editing not usually done, but marking as paid is a standard action
     public function update(Request $request, Invoice $invoice)
     {
+        // Tunggakan yang sudah digabung: nominalnya ada di invoice penampung — ubah/bayar lewat invoice itu
+        if ($invoice->status === Invoice::STATUS_MERGED && ! $request->has('mark_as_paid')) {
+            return redirect()->back()->with('error', "Invoice {$invoice->invoice_number} sudah digabung ke "
+                . ($invoice->mergedInto?->invoice_number ?? 'invoice lain') . '. Ubah atau batalkan lewat invoice penampungnya.');
+        }
+
         if ($request->has('mark_as_paid')) {
             try {
                 $bankAccountId = $request->input('bank_account_id');
@@ -167,6 +173,9 @@ class InvoiceController extends Controller
                 'status' => 'unpaid',
                 'paid_at' => null,
             ]);
+            // Tunggakan yang ikut lunas bersama invoice ini kembali tergabung (belum dibayar)
+            Invoice::where('merged_into_invoice_id', $invoice->id)->where('status', 'paid')
+                ->update(['status' => Invoice::STATUS_MERGED, 'paid_at' => null]);
 
             // Reverse the accounting journal for payment
             \App\Models\Journal::whereIn('reference', [

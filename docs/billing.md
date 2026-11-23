@@ -20,6 +20,7 @@ Setiap hari pukul **00:01** server menjalankan `app:process-billing`:
 | **Belum lunas** (`unpaid`) | Tagihan berjalan; masuk Piutang & dasar isolir. |
 | **Lunas** (`paid`) | Sudah dibayar (manual, payment gateway, atau mutasi bank otomatis). |
 | **Dihapusbukukan** (`written_off`) | Piutang macet yang dihapus buku; keluar dari piutang, portal, pengingat & dasar isolir. |
+| **Digabung** (`merged`) | Hanya bila fitur opsional *Gabung invoice* aktif: tunggakan yang nominalnya sudah dipindah ke invoice berikutnya (lihat *Fitur Opsional*). |
 
 Invoice lunas tidak bisa diubah. Nomor `INV-INST…` = invoice biaya instalasi, `INV-BOOST…` = pembelian booster/add-on.
 
@@ -60,6 +61,19 @@ Setiap aktivasi dengan biaya instalasi menerbitkan **invoice instalasi**. Dibaya
 ### Hapus buku (write-off)
 
 Administrator/admin dapat menghapusbukukan invoice macet (wajib alasan). Karena pendapatan baru diakui saat dibayar, write-off hanya membalik jurnal penagihan (Debit Pendapatan Ditangguhkan 2102 / Kredit Piutang 1104) — **laba rugi tidak berubah**. Bila pelanggan ternyata membayar, write-off dibatalkan otomatis lalu pembayaran dicatat seperti biasa.
+
+## Fitur Opsional
+
+> **Lokasi Menu:** `Pengaturan & Keamanan › Fitur Opsional` (administrator). Semua **nonaktif bawaan** — update aplikasi tidak mengubah tagihan atau login pelanggan sampai diaktifkan. Setiap aktif/nonaktif tercatat di Log Aktivitas.
+
+| Fitur | Saat aktif | Catatan |
+|---|---|---|
+| **Denda keterlambatan** | Billing harian (00:01) menambah denda **sekali** per invoice langganan yang belum dibayar *N* hari setelah jatuh tempo: nominal tetap atau persen (maks. 50%) dari tagihan. | Hanya invoice yang jatuh temponya **sejak fitur diaktifkan** (tunggakan lama tidak didenda). PPN tidak dikenakan pada denda. Link bayar lama dibuat ulang dengan nominal baru. Rincian *Denda keterlambatan* tampil di invoice. |
+| **Gabung invoice** | Saat invoice langganan baru terbit, tunggakan langganan lama yang belum dibayar dipindah ke invoice baru (*Tunggakan sebelumnya*); invoice lama berstatus **Digabung**. | Jatuh tempo invoice gabungan = yang **paling awal**, jadi waktu isolir tidak mundur. Lunas → semua tunggakan ikut lunas. Invoice lama yang dibayar terpisah (link lama) otomatis dikeluarkan dari gabungan. Membatalkan pembayaran / menghapus invoice gabungan mengembalikan tunggakan. Invoice berstatus Digabung tidak bisa diubah langsung; portal pelanggan diarahkan ke invoice gabungannya. Instalasi & booster tidak digabung. |
+| **Stop tagihan isolir** | Invoice periode tertentu tidak diterbitkan bila pelanggan **terisolir sejak sebelum periode itu dimulai**; jadwal tetap maju. | Pelanggan yang diisolir di tengah periode tetap ditagih untuk pemakaiannya. Prabayar *renewal* tidak terpengaruh. Tercatat di Log Aktivitas (`billing_skipped_suspended`). |
+| **Kunci sesi** | Setelah admin **Kick** / **Force close** di Pengguna Online (web & aplikasi), login PPPoE pelanggan ditolak selama *N* menit (1–1440). | Lihat `docs/network.md` › Kunci sesi. |
+
+Cek dulu dampaknya dengan `php artisan app:process-billing --dry-run` (menampilkan invoice yang akan didenda tanpa mengubah data).
 
 ## PPN
 

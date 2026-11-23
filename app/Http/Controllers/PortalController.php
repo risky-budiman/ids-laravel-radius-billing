@@ -27,6 +27,11 @@ class PortalController extends Controller
             abort_if(! $invoice, 404);
         }
 
+        // Tunggakan yang sudah digabung (fitur Gabung invoice): tampilkan invoice penampungnya
+        if ($invoice->status === Invoice::STATUS_MERGED && $invoice->mergedInto) {
+            return redirect(\Illuminate\Support\Facades\URL::signedRoute('portal.invoice', $invoice->mergedInto->id));
+        }
+
         $activeGateways = Gateway::where('type', 'payment')
             ->where('is_active', true)
             ->get();

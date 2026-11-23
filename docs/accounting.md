@@ -27,6 +27,12 @@ Sistem memakai **basis kas untuk pendapatan**:
 
 Jadi Laba Rugi hanya memuat tagihan yang benar-benar dibayar.
 
+### Pengakuan pendapatan saat invoice dibayar
+
+Jurnal `REV-…`: **Dr Pendapatan Ditangguhkan (2102)** sebesar total invoice, **Dr Diskon Penjualan (4105)** sebesar diskon; **Cr Pendapatan Internet (4101)** (harga sebelum diskon), **Cr PPN (2103)**, dan **Cr Pendapatan Denda Keterlambatan (4104)** bila ada denda. Sebelum versi ini diskon tidak dicatat sehingga jurnal invoice berdiskon tidak seimbang (kredit lebih besar sebesar diskon); invoice yang dibayar setelah update tercatat seimbang.
+
+Fitur opsional (`docs/billing.md` › Fitur Opsional): denda ditambahkan lewat jurnal `FEE-…` (**Dr Piutang 1104 / Cr Pendapatan Ditangguhkan 2102**) dan diakui sebagai 4104 saat dibayar. Pada invoice **gabungan**, jurnal penagihan hanya mencatat tagihan baru (piutang tunggakan sudah tercatat di invoice lamanya); saat dibayar, satu mutasi kas & satu jurnal pembayaran melunasi semuanya, termasuk PPN, diskon & denda tunggakan.
+
 ## Jurnal Otomatis Lainnya
 
 - **Barang masuk** (dibayar dari rekening / hutang supplier), **pemasangan modem & material**, **penyusutan aset tetap** — lihat `docs/inventory.md`.

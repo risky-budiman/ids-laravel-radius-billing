@@ -21,6 +21,10 @@ class Invoice extends Model
         'discount_amount',
         'tax_id',
         'tax_amount',
+        'late_fee',
+        'late_fee_applied_at',
+        'carried_over_amount',
+        'merged_into_invoice_id',
         'status',
         'payment_url',
         'payment_token',
@@ -44,7 +48,31 @@ class Invoice extends Model
         'discount_value' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_amount' => 'decimal:2',
+        'late_fee' => 'decimal:2',
+        'late_fee_applied_at' => 'datetime',
+        'carried_over_amount' => 'decimal:2',
     ];
+
+    /** Invoice yang tunggakannya dipindah ke invoice lain (fitur opsional Gabung invoice). */
+    public const STATUS_MERGED = 'merged';
+
+    /** Invoice baru yang menampung tunggakan ini (status merged). */
+    public function mergedInto()
+    {
+        return $this->belongsTo(self::class, 'merged_into_invoice_id');
+    }
+
+    /** Tunggakan lama yang digabung ke invoice ini. */
+    public function mergedInvoices()
+    {
+        return $this->hasMany(self::class, 'merged_into_invoice_id');
+    }
+
+    /** Nominal tagihan milik invoice ini sendiri (tanpa tunggakan gabungan). */
+    public function ownAmount(): float
+    {
+        return round((float) $this->amount - (float) $this->carried_over_amount, 2);
+    }
 
     /**
      * Tagihan langganan (bulanan/renewal) — bukan pembelian booster (INV-BOOST-*) dan bukan
@@ -128,8 +156,13 @@ class Invoice extends Model
         });
 
         static::deleted(function ($invoice) {
+            // Tunggakan yang digabung ke invoice ini kembali menjadi invoice belum dibayar
+            static::where('merged_into_invoice_id', $invoice->id)
+                ->update(['status' => 'unpaid', 'merged_into_invoice_id' => null]);
+
             // Remove associated accrual & payment journals to prevent inflated balances
             \App\Models\Journal::where('reference', 'BILL-' . $invoice->invoice_number)->delete();
+            \App\Models\Journal::where('reference', 'FEE-' . $invoice->invoice_number)->delete();
             \App\Models\Journal::whereIn('reference', [
                 'PAY-' . $invoice->invoice_number,
                 'REV-' . $invoice->invoice_number

@@ -9,6 +9,7 @@
 | **Pengaturan Aplikasi** | Identitas perusahaan (nama, alamat, kontak, logo — tampil di invoice, laporan, BA, halaman login & WhatsApp), **modul tambahan** (menu & perhitungan modul hanya muncul bila diaktifkan), **notifikasi tiket ke grup WhatsApp** (ID grup per jenis tiket). |
 | **Invoice & Portal** | Format & nomor invoice, NPWP, catatan kaki invoice, **portal pelanggan** dan **login OTP portal**. |
 | **Pengaturan Isolir** | Isolir lewat RADIUS (grup & IP isolir, mode rentang/pool), masa tenggang, dismantle otomatis, skrip MikroTik, daftar pelanggan terisolir (lihat `docs/billing.md`). |
+| **Fitur Opsional** | Denda keterlambatan, gabung invoice, stop tagihan isolir & kunci sesi — semua nonaktif bawaan (lihat `docs/billing.md` › Fitur Opsional). |
 | **Pengaturan Instalasi** | Berita Acara instalasi & invoice biaya instalasi (batas bayar sebelum isolir). |
 | **Data Master** | Wilayah, STO, STB, ODC, ODP (dipakai kode pelanggan & lokasi). |
 | **Integrasi** | Payment Gateway, WhatsApp Gateway, Server GenieACS (dengan login NBI), Bot NOC (peringatan OLT/ONU). |

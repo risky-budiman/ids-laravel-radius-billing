@@ -8,7 +8,8 @@
         @forelse($invoices as $invoice)
             @php
                 $isPaid = $invoice->status === 'paid';
-                $isOverdue = ! $isPaid && $invoice->due_date && $invoice->due_date->isPast();
+                $isMerged = $invoice->status === 'merged';
+                $isOverdue = ! $isPaid && ! $isMerged && $invoice->due_date && $invoice->due_date->isPast();
                 $link = \Illuminate\Support\Facades\URL::signedRoute('portal.invoice', $invoice->id);
             @endphp
             <div class="card p-4 sm:p-5">
@@ -21,6 +22,8 @@
                     </div>
                     @if($isPaid)
                         <span class="badge-success">Lunas</span>
+                    @elseif($isMerged)
+                        <span class="badge-gray">Digabung ke tagihan berikutnya</span>
                     @elseif($isOverdue)
                         <span class="badge-danger">Terlambat</span>
                     @else
@@ -38,6 +41,8 @@
                     </div>
                     @if($isPaid)
                         <a href="{{ $link }}" target="_blank" rel="noopener" class="btn-secondary btn-sm">Lihat detail</a>
+                    @elseif($isMerged)
+                        <a href="{{ $link }}" class="btn-secondary btn-sm">Lihat tagihan gabungan</a>
                     @else
                         <a href="{{ $link }}" class="btn-primary btn-sm">Bayar sekarang</a>
                     @endif

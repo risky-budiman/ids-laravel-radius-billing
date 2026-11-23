@@ -277,6 +277,15 @@ Saat ini sistem baru **membaca** lewat API web (login, info perangkat, daftar iz
 - **Profil T-CONT** diambil dari paket pelanggan (*Paket → Profil T-CONT OLT*).
 - Nama ONU di OLT sebaiknya memakai ID pelanggan agar mudah dicocokkan.
 
+## Kunci sesi (fitur opsional)
+
+Diaktifkan di `Pengaturan & Keamanan › Fitur Opsional` (bawaan nonaktif). Setelah admin **Kick** (CoA berhasil) atau **Force close** sesi di Pengguna Online — web maupun aplikasi — login PPPoE pelanggan ditolak selama waktu yang diatur, supaya modem tidak langsung tersambung ulang.
+
+- Penolakan memakai atribut standar FreeRADIUS di `radcheck`: `Auth-Type := Reject` (modul `sql` bawaan sudah membacanya). Password pelanggan tidak disentuh.
+- Dilepas otomatis oleh `radius:release-session-locks` (terjadwal tiap menit), atau manual lewat **Lepas kunci** di halaman Fitur Opsional. Menonaktifkan fitur melepas semua kunci.
+- Log Autentikasi menampilkan alasan **"Dikunci sementara setelah diputus admin"**.
+- Isolir, ganti paket & pemutusan otomatis lain **tidak** mengunci login.
+
 ## Manajemen Modem Pelanggan (GenieACS / TR-069)
 
 > **Lokasi Menu:** `Operasional Jaringan > GenieACS` (server ACS: `Pengaturan > Integrasi > Server GenieACS`)

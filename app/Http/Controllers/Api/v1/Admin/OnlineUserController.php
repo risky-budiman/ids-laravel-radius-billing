@@ -153,10 +153,13 @@ class OnlineUserController extends Controller
 
         try {
             $coa = new RadiusCoAService();
-            $coa->disconnect($nas->nasname, $nas->secret, $session->username, $session->acctsessionid);
+            $sent = $coa->disconnect($nas->nasname, $nas->secret, $session->username, $session->acctsessionid);
+            $locked = $sent && app(\App\Services\RadiusSessionLock::class)->lockAfterKick($session->username, 'Kick (CoA, aplikasi)');
 
             return response()->json([
-                'message' => "Sinyal CoA Disconnect berhasil dikirim untuk {$session->username}.",
+                'message' => "Sinyal CoA Disconnect berhasil dikirim untuk {$session->username}."
+                    . ($locked ? ' Login dikunci ' . \App\Services\OptionalFeatures::sessionLockMinutes() . ' menit.' : ''),
+                'session_locked' => $locked,
             ]);
         } catch (\Throwable $e) {
             return response()->json([
@@ -177,8 +180,12 @@ class OnlineUserController extends Controller
             'acctterminatecause' => 'Admin-Reset',
         ]);
 
+        $locked = app(\App\Services\RadiusSessionLock::class)->lockAfterKick($session->username, 'Force close (aplikasi)');
+
         return response()->json([
-            'message' => "Sesi untuk {$session->username} berhasil ditutup paksa di database.",
+            'message' => "Sesi untuk {$session->username} berhasil ditutup paksa di database."
+                . ($locked ? ' Login dikunci ' . \App\Services\OptionalFeatures::sessionLockMinutes() . ' menit.' : ''),
+            'session_locked' => $locked,
         ]);
     }
 }

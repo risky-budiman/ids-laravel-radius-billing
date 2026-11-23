@@ -166,6 +166,7 @@ class SidebarMenu
                 self::link('Pengaturan Aplikasi', 'settings.index', 'settings', ['settings.index', 'settings.update']),
                 self::link('Invoice & Portal', 'settings.company', 'receipt', ['settings.company*']),
                 self::link('Pengaturan Isolir', 'settings.isolation', 'shield-check', ['settings.isolation*']),
+                self::link('Fitur Opsional', 'settings.features', 'puzzle', ['settings.features*']),
                 self::link('Pengaturan Instalasi', 'settings.installation', 'document', ['settings.installation*']),
                 self::group('Data Master', 'globe', [
                     self::link('Data Wilayah', 'locations.regions'),

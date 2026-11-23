@@ -73,6 +73,21 @@ class GenerateCustomerInvoice implements ShouldQueue
             $notes = 'Tagihan otomatis skema ' . ucfirst($customer->billing_method);
         }
 
+        // Fitur opsional "Stop tagihan isolir": pelanggan yang terisolir sejak sebelum periode ini dimulai
+        // tidak ditagih untuk periode itu; jadwal tetap dimajukan supaya periode yang dilewati tidak ditagih
+        // belakangan. Renewal dikecualikan (invoice renewal adalah cara pelanggan membuka isolirnya).
+        if ($customer->billing_method !== 'renewal'
+            && $customer->status === Customer::STATUS_SUSPENDED
+            && \App\Services\OptionalFeatures::enabled(\App\Services\OptionalFeatures::SKIP_SUSPENDED)
+            && $customer->suspended_at && $customer->suspended_at->lte($startDate)) {
+            Log::info("Stop tagihan isolir: {$customer->username} terisolir sejak {$customer->suspended_at->toDateString()}; periode "
+                . $startDate->toDateString() . ' s/d ' . $endDate->toDateString() . ' tidak ditagih.');
+            \App\Models\ActivityLog::log('billing_skipped_suspended', "Tagihan periode {$startDate->format('d/m/Y')}–{$endDate->format('d/m/Y')} tidak diterbitkan: pelanggan terisolir sejak {$customer->suspended_at->format('d/m/Y')} (fitur Stop tagihan isolir).", $customer);
+            $customer->syncBillingDates();
+
+            return;
+        }
+
         // Renewal: jadwal (expired_at) baru maju saat invoice DIBAYAR (InvoiceService::markAsPaid).
         // Memajukannya saat invoice terbit berarti masa aktif bertambah tanpa pembayaran.
         $isRenewal = $customer->billing_method === 'renewal';
@@ -146,6 +161,16 @@ class GenerateCustomerInvoice implements ShouldQueue
             (new \App\Services\AccountingService())->recordInvoiceGenerated($invoice);
         } catch (\Exception $e) {
             Log::error("Auto-journal failed for BILL-{$invoice->invoice_number}: " . $e->getMessage());
+        }
+
+        // Fitur opsional "Gabung invoice": tunggakan lama dipindah ke invoice ini (jurnal BILL di atas hanya
+        // mencatat tagihan baru; piutang tunggakan sudah tercatat di invoice lamanya)
+        try {
+            if (app(\App\Services\InvoiceMergeService::class)->mergeInto($invoice)) {
+                $invoice->refresh();
+            }
+        } catch (\Throwable $e) {
+            Log::error("Gabung invoice gagal untuk {$invoice->invoice_number}: " . $e->getMessage());
         }
 
         // Update next billing schedule (renewal: setelah dibayar, lihat di atas)

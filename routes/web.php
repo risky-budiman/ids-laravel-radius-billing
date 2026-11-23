@@ -486,6 +486,10 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
         Route::post('acs-servers/{acs_server}/test', [\App\Http\Controllers\AcsServerController::class, 'testConnection'])->name('acs-servers.test');
         Route::get('settings/company', [\App\Http\Controllers\CompanySettingsController::class, 'index'])->name('settings.company');
         Route::post('settings/company', [\App\Http\Controllers\CompanySettingsController::class, 'update'])->name('settings.company.update');
+        // Fitur opsional (denda, gabung invoice, stop tagihan isolir, kunci sesi) — bawaan nonaktif
+        Route::get('settings/features', [\App\Http\Controllers\OptionalFeaturesController::class, 'index'])->name('settings.features');
+        Route::post('settings/features/session-lock/release', [\App\Http\Controllers\OptionalFeaturesController::class, 'releaseLock'])->name('settings.features.release-lock');
+        Route::post('settings/features/{feature}', [\App\Http\Controllers\OptionalFeaturesController::class, 'update'])->name('settings.features.update');
         Route::get('settings/isolation', [\App\Http\Controllers\IsolationSettingsController::class, 'index'])->name('settings.isolation');
         Route::post('settings/isolation', [\App\Http\Controllers\IsolationSettingsController::class, 'update'])->name('settings.isolation.update');
         Route::post('settings/isolation/dismantle', [\App\Http\Controllers\IsolationSettingsController::class, 'updateDismantle'])->name('settings.isolation.dismantle');

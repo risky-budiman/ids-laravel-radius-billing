@@ -278,6 +278,7 @@
                                         <td>
                                             @if($inv->status === 'paid')<span class="badge-success">Lunas</span>
                                             @elseif($inv->status === 'written_off')<span class="badge-gray">Dihapus buku</span>
+                                            @elseif($inv->status === 'merged')<span class="badge-gray" title="Digabung ke invoice berikutnya">Digabung</span>
                                             @elseif($overdue)<span class="badge-danger">Terlambat</span>
                                             @else<span class="badge-warning">Belum bayar</span>@endif
                                         </td>

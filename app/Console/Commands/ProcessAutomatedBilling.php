@@ -33,6 +33,7 @@ class ProcessAutomatedBilling extends Command
         Log::info("Automated Billing Dispatcher started.");
         
         $this->dispatchInvoices();
+        $this->applyLateFees();
         $this->dispatchSuspensions();
         
         $this->info("Billing Dispatcher finished.");
@@ -66,6 +67,17 @@ class ProcessAutomatedBilling extends Command
                 $accumulatedWaDelay += \App\Services\WhatsAppService::getRandomDelay();
             }
         }
+    }
+
+    /** Denda keterlambatan (fitur opsional; tidak melakukan apa pun bila nonaktif). */
+    private function applyLateFees(): void
+    {
+        if (! \App\Services\OptionalFeatures::enabled(\App\Services\OptionalFeatures::LATE_FEE)) {
+            return;
+        }
+        $this->info('Checking overdue invoices for late fees...');
+        $n = app(\App\Services\LateFeeService::class)->apply((bool) $this->option('dry-run'), fn ($m) => $this->line($m));
+        $this->info("Late fees applied: {$n}");
     }
 
     private function dispatchSuspensions()

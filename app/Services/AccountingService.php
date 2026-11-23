@@ -54,6 +54,40 @@ class AccountingService
         });
     }
 
+    /** Akun pendapatan (dibuat di bawah 4000 bila belum ada). */
+    private function incomeAccountId(string $code, string $name): int
+    {
+        return ChartOfAccount::firstOrCreate(['code' => $code], [
+            'name' => $name, 'type' => 'income', 'is_active' => true,
+            'parent_id' => ChartOfAccount::where('code', '4000')->value('id'),
+        ])->id;
+    }
+
+    /**
+     * Denda keterlambatan ditambahkan ke invoice (fitur opsional): menambah piutang.
+     * Debit: Piutang Pelanggan (1104) / Kredit: Pendapatan Ditangguhkan (2102) — diakui sebagai
+     * Pendapatan Denda (4104) saat invoice dibayar (basis kas, sama seperti tagihan langganan).
+     */
+    public function recordLateFee($invoice, float $fee)
+    {
+        if ($fee <= 0 || is_accounting_locked(now())) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($invoice, $fee) {
+            $journal = Journal::create([
+                'date' => now(),
+                'reference' => 'FEE-' . $invoice->invoice_number,
+                'description' => 'Denda keterlambatan Invoice ' . $invoice->invoice_number . ' - ' . $invoice->customer->name,
+                'created_by' => auth()->id() ?? 1,
+            ]);
+            JournalItem::create(['journal_id' => $journal->id, 'account_id' => ChartOfAccount::where('code', '1104')->value('id'), 'debit' => $fee, 'credit' => 0]);
+            JournalItem::create(['journal_id' => $journal->id, 'account_id' => ChartOfAccount::where('code', '2102')->value('id'), 'debit' => 0, 'credit' => $fee]);
+
+            return $journal;
+        });
+    }
+
     /**
      * Record a journal entry for an invoice payment (Cash Basis Revenue & Tax Recognition)
      * Part 1 — Clear receivable:
@@ -110,28 +144,60 @@ class AccountingService
                 'created_by' => auth()->id() ?? 1,
             ]);
 
-            $subtotal = $invoice->subtotal > 0 ? $invoice->subtotal : ($invoice->amount - $invoice->tax_amount);
-            
+            // Komponen invoice ini + tunggakan yang digabung ke dalamnya (fitur opsional Gabung invoice)
+            $parts = collect([$invoice])->concat($invoice->mergedInvoices()->get());
+            $amount = (float) $invoice->amount;
+            $tax = (float) $parts->sum(fn ($i) => (float) $i->tax_amount);
+            $fee = (float) $parts->sum(fn ($i) => (float) $i->late_fee);
+            $discount = (float) $parts->sum(fn ($i) => (float) $i->discount_amount);
+            $feeAccountId = $fee > 0 ? $this->incomeAccountId('4104', 'Pendapatan Denda Keterlambatan') : null;
+            $discountAccountId = $discount > 0 ? $this->incomeAccountId('4105', 'Diskon Penjualan (Contra Income)') : null;
+            if (! $taxAccountId) {
+                $tax = 0.0;   // tanpa akun pajak, PPN ikut diakui sebagai pendapatan (seperti sebelumnya)
+            }
+
+            // Pendapatan kotor = nominal − PPN − denda + diskon. Diskon didebit ke 4105 (dulu tidak dicatat,
+            // sehingga jurnal invoice berdiskon tidak seimbang: debit < kredit sebesar diskon).
+            $revenue = round($amount - $tax - $fee + ($discountAccountId ? $discount : 0), 2);
+
             JournalItem::create([
                 'journal_id' => $journalRevenue->id,
                 'account_id' => $deferredAccountId,
-                'debit' => $invoice->amount,
+                'debit' => $amount,
                 'credit' => 0,
             ]);
+
+            if ($discountAccountId) {
+                JournalItem::create([
+                    'journal_id' => $journalRevenue->id,
+                    'account_id' => $discountAccountId,
+                    'debit' => $discount,
+                    'credit' => 0,
+                ]);
+            }
 
             JournalItem::create([
                 'journal_id' => $journalRevenue->id,
                 'account_id' => $revenueAccountId,
                 'debit' => 0,
-                'credit' => $subtotal,
+                'credit' => $revenue,
             ]);
 
-            if ($invoice->tax_amount > 0 && $taxAccountId) {
+            if ($tax > 0) {
                 JournalItem::create([
                     'journal_id' => $journalRevenue->id,
                     'account_id' => $taxAccountId,
                     'debit' => 0,
-                    'credit' => $invoice->tax_amount,
+                    'credit' => $tax,
+                ]);
+            }
+
+            if ($fee > 0) {
+                JournalItem::create([
+                    'journal_id' => $journalRevenue->id,
+                    'account_id' => $feeAccountId,
+                    'debit' => 0,
+                    'credit' => $fee,
                 ]);
             }
 

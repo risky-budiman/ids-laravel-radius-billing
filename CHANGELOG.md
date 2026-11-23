@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.0] - 2026-11-24
+
+### Fitur baru
+- **billing:** Optional late fees, invoice merge, skip-suspended billing and session lock
+
 ## [v1.8.0] - 2026-11-24
 
 ### Fitur baru

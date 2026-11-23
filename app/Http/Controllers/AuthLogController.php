@@ -89,6 +89,12 @@ class AuthLogController extends Controller
             return 'Account Suspended / Inactive';
         }
 
+        // Fitur opsional Kunci sesi: ditolak sementara setelah diputus admin
+        $lock = \Illuminate\Support\Facades\DB::table('radius_session_locks')->where('username', $log->username)->first();
+        if ($lock && \Illuminate\Support\Carbon::parse($lock->locked_until)->gt($log->authdate)) {
+            return 'Dikunci sementara setelah diputus admin (Kunci sesi s/d ' . \Illuminate\Support\Carbon::parse($lock->locked_until)->format('H:i') . ')';
+        }
+
         // If user is active but rejected, check password
         $radCheck = \App\Models\Radius\RadCheck::where('username', $log->username)
             ->where('attribute', 'Cleartext-Password')

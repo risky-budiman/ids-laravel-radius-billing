@@ -37,6 +37,13 @@ class InvoiceService
             }
             $invoice = $locked;
 
+            // Tunggakan yang sudah digabung ke invoice lain tetapi dibayar terpisah (mis. lewat link bayar lama):
+            // keluarkan dari invoice penampung dulu supaya tidak tertagih dua kali
+            if ($invoice->status === Invoice::STATUS_MERGED) {
+                $invoice = app(InvoiceMergeService::class)->detach($invoice);
+                Log::info("Invoice {$invoice->invoice_number} (tergabung) dibayar terpisah; dilepas dari invoice penampung.");
+            }
+
             // Piutang yang sudah dihapus buku ternyata dibayar: batalkan write-off (jurnal dibalik) lalu catat pembayaran
             if ($invoice->status === 'written_off') {
                 app(InvoiceWriteOffService::class)->restore($invoice, auth()->user());
@@ -48,6 +55,8 @@ class InvoiceService
                 'status' => 'paid',
                 'paid_at' => now(),
             ]);
+            // Tunggakan yang digabung ke invoice ini ikut lunas
+            app(InvoiceMergeService::class)->settleMerged($invoice);
 
             // Handle Booster Activation on payment
             if (str_starts_with($invoice->invoice_number, 'INV-BOOST-')) {

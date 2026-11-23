@@ -240,7 +240,7 @@ class CustomerController extends Controller
 
         // Password PPPoE hanya untuk admin & teknisi (konsisten dengan daftar pelanggan)
         $pppoePassword = (auth()->user()->isAdmin() || auth()->user()->isTeknisi())
-            ? \App\Models\Radius\RadCheck::where('username', $customer->username)->value('value')
+            ? \App\Models\Radius\RadCheck::where('username', $customer->username)->where('attribute', 'Cleartext-Password')->value('value')
             : null;
 
         return view('customers.show', compact('customer', 'sessions', 'invoices', 'unpaidTotal', 'modem', 'materials', 'pppoePassword'));

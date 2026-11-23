@@ -44,6 +44,7 @@ php artisan optimize:clear && php artisan optimize
 - [ ] **OLT HSGQ**: isi *Akses web OLT* di Ubah OLT agar allow/reboot/ubah ONU tersedia; ganti community SNMP bawaan dan batasi SNMP ke IP server billing.
 - [ ] **GenieACS**: pasang login NBI lewat nginx + batasi IP (contoh di `docs/network.md`), lalu isi di `Integrasi › Server GenieACS` dan klik **Tes**.
 - [ ] **Bot NOC**: atur interval pemantauan di `Integrasi › Bot NOC` bila peringatan OLT/ONU diinginkan.
+- [ ] **Fitur Opsional** (denda keterlambatan, gabung invoice, stop tagihan isolir, kunci sesi): semua **nonaktif** setelah update; aktifkan seperlunya di `Pengaturan & Keamanan › Fitur Opsional` (lihat `docs/billing.md`). Kunci sesi butuh scheduler (`schedule:run` tiap menit) yang memang sudah wajib.
 - [ ] **Data perusahaan**: NPWP & catatan kaki invoice di `Invoice & Portal`.
 - [ ] **Penautan ONU**: NOC Center › Sinkron ONU, lalu periksa *Penautan ONU* (usulan) agar pelanggan lama tertaut ke OLT.
 - [ ] **Jalur kabel (opsional)**: isi server OSRM di `Peta Pelanggan › Pengaturan jalur` bila ingin tombol *Ikuti jalan*; tanpa itu jalur digambar manual.
