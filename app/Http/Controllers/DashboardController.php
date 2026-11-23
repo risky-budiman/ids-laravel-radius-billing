@@ -32,6 +32,7 @@ class DashboardController extends Controller
         $mtdPaidTax = 0;
         $netTaxLiability = 0;
         $totalTaxPaidToGovt = 0;
+        $headerPostings = collect();
 
         // Keuangan (pendapatan, laba, saldo kas, PPN, piutang) & log aktivitas hanya dihitung untuk
         // administrator/admin; role lain melihat dasbor operasional.
@@ -78,37 +79,14 @@ class DashboardController extends Controller
             $startDate = Carbon::now()->startOfMonth()->toDateString();
             $endDate = Carbon::now()->endOfMonth()->toDateString();
 
-            // 1. Fetch Income Accounts
-            $incomeAccounts = ChartOfAccount::where('type', 'income')
-                ->where('is_active', true)
-                ->whereDoesntHave('children')
-                ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                    $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                        $jq->whereBetween('date', [$startDate, $endDate]);
-                    });
-                }])
-                ->get();
-            
-            $revenue = $incomeAccounts->sum(function($account) {
-                return $account->journalItems->sum('credit') - $account->journalItems->sum('debit');
-            });
-
-            // 2. Fetch Expense Accounts
-            $expenseAccounts = ChartOfAccount::where('type', 'expense')
-                ->where('is_active', true)
-                ->whereDoesntHave('children')
-                ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                    $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                        $jq->whereBetween('date', [$startDate, $endDate]);
-                    });
-                }])
-                ->get();
-            
-            $expense = $expenseAccounts->sum(function($account) {
-                return $account->journalItems->sum('debit') - $account->journalItems->sum('credit');
-            });
-
-            $profit = $revenue - $expense;
+            // Perhitungan yang sama persis dengan laporan Laba Rugi (dulu dashboard melewatkan akun induk
+            // seperti 5000, sehingga Pengeluaran & Laba Bersih berbeda dari laporan)
+            $pl = app(\App\Services\AccountingService::class)->profitLoss($startDate, $endDate);
+            $revenue = $pl['total_income'];
+            $expense = $pl['total_expense'];
+            $profit = $pl['net_profit'];
+            // Mutasi di akun induk (seharusnya kosong) — semua periode, supaya sisa bulan lalu juga terlihat
+            $headerPostings = ChartOfAccount::headerPostings();
             $cashProfit = $cashRevenue - $expense; // Laba Tunai
         }
 
@@ -176,7 +154,7 @@ class DashboardController extends Controller
             'onlineNow', 'totalUpload', 'totalDownload', 'topUsers',
             'chartLabels', 'chartUpload', 'chartDownload', 'chartSessions',
             'authAcceptToday', 'authRejectToday',
-            'psbToday', 'psbMonth', 'psbYear'
+            'psbToday', 'psbMonth', 'psbYear', 'headerPostings'
         ));
     }
 }

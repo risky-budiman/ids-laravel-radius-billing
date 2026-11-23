@@ -101,7 +101,7 @@
                                 <option value="">— Tanpa Kategori —</option>
                                 @foreach($categories as $coa)
                                 <option value="{{ $coa->id }}" @selected(old('chart_of_account_id', $bankTransaction->chart_of_account_id) == $coa->id)>
-                                    {{ $coa->code }} - {{ $coa->name }} ({{ ucfirst($coa->type) }})
+                                    {{ $coa->code }} - {{ $coa->name }} ({{ ucfirst($coa->type) }}){{ $coa->children_count ? ' — akun induk, ganti ke akun rincian' : '' }}
                                 </option>
                                 @endforeach
                             </select>

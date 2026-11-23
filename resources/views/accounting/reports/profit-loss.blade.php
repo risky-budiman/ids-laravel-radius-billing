@@ -24,6 +24,8 @@
     </x-slot>
 
     <div class="max-w-4xl mx-auto space-y-4">
+        <x-header-account-warning :postings="$headerPostings" scope="periode ini" class="no-print" />
+
         {{-- Ringkasan (layar saja) --}}
         <div class="no-print grid grid-cols-1 sm:grid-cols-3 gap-4">
             <x-stat-card label="Total Pendapatan" :value="rupiah($totalIncome)" icon="arrow-down" tone="success" />

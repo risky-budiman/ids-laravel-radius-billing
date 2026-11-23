@@ -86,6 +86,7 @@
 
         {{-- ================= Keuangan (admin) ================= --}}
         @if($isAdmin)
+        <x-header-account-warning :postings="$headerPostings" />
         <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
             {{-- Laba rugi --}}
             <div class="card xl:col-span-2">

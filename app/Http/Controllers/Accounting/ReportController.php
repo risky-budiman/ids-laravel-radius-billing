@@ -22,44 +22,17 @@ class ReportController extends Controller
             ->where('is_closed', true)
             ->exists();
 
-        // 1. Fetch Income Accounts
-        $incomeAccounts = ChartOfAccount::where('type', 'income')
-            ->where('is_active', true)
-            ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                    $jq->whereBetween('date', [$startDate, $endDate]);
-                });
-            }])
-            ->get()
-            ->map(function($account) {
-                // For Income: Credit - Debit
-                $account->period_balance = $account->journalItems->sum('credit') - $account->journalItems->sum('debit');
-                return $account;
-            })
-            ->filter(fn($a) => $a->period_balance != 0);
-
-        // 2. Fetch Expense Accounts
-        $expenseAccounts = ChartOfAccount::where('type', 'expense')
-            ->where('is_active', true)
-            ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                    $jq->whereBetween('date', [$startDate, $endDate]);
-                });
-            }])
-            ->get()
-            ->map(function($account) {
-                // For Expense: Debit - Credit
-                $account->period_balance = $account->journalItems->sum('debit') - $account->journalItems->sum('credit');
-                return $account;
-            })
-            ->filter(fn($a) => $a->period_balance != 0);
-
-        $totalIncome = $incomeAccounts->sum('period_balance');
-        $totalExpense = $expenseAccounts->sum('period_balance');
-        $netProfit = $totalIncome - $totalExpense;
+        // Perhitungan bersama (sama dengan dashboard & API)
+        $pl = app(\App\Services\AccountingService::class)->profitLoss($startDate, $endDate);
+        $incomeAccounts = $pl['income'];
+        $expenseAccounts = $pl['expense'];
+        $totalIncome = $pl['total_income'];
+        $totalExpense = $pl['total_expense'];
+        $netProfit = $pl['net_profit'];
+        $headerPostings = ChartOfAccount::headerPostings($startDate, $endDate);
 
         return view('accounting.reports.profit-loss', compact(
-            'incomeAccounts', 'expenseAccounts', 'totalIncome', 'totalExpense', 'netProfit', 'startDate', 'endDate', 'isClosed'
+            'incomeAccounts', 'expenseAccounts', 'totalIncome', 'totalExpense', 'netProfit', 'startDate', 'endDate', 'isClosed', 'headerPostings'
         ));
     }
 

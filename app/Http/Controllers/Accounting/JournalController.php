@@ -114,6 +114,7 @@ class JournalController extends Controller
     public function create()
     {
         $accounts = ChartOfAccount::where('is_active', true)
+            ->postable()
             ->orderBy('code')
             ->get();
 
@@ -126,7 +127,7 @@ class JournalController extends Controller
             'date' => 'required|date',
             'description' => 'required|string|max:255',
             'items' => 'required|array|min:2',
-            'items.*.account_id' => 'required|exists:chart_of_accounts,id',
+            'items.*.account_id' => ['required', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
             'items.*.debit' => 'nullable|numeric|min:0',
             'items.*.credit' => 'nullable|numeric|min:0',
         ]);

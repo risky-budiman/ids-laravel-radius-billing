@@ -12,6 +12,10 @@ Di bagian atas dashboard, terdapat kartu ringkasan status pelanggan:
 - **Isolated**: Pelanggan yang terputus koneksinya karena jatuh tempo pembayaran.
 - **Waiting**: Pelanggan baru yang sedang dalam proses instalasi.
 
+## Laba Rugi Bulan Ini (administrator/admin)
+
+Pendapatan, Pengeluaran dan Laba Bersih dihitung **sama persis** dengan laporan Laba Rugi bulan berjalan. Bila ada transaksi yang tercatat di akun induk (mis. 5000 BEBAN / PENGELUARAN), muncul peringatan kuning di atas kartu ini berisi akun, jumlah baris dan nominalnya — klik akun untuk membuka Jurnal Umum terfilter lalu pindahkan ke akun rincian (lihat `docs/accounting.md` › Akun induk).
+
 ## Grafik Pendapatan
 
 Grafik ini menampilkan tren keuangan ISP Anda selama 12 bulan terakhir.

@@ -537,6 +537,43 @@ class AccountingService
     }
 
     /**
+     * Satu-satunya perhitungan Laba Rugi: dipakai laporan Laba Rugi (web & API) dan dashboard supaya angkanya
+     * selalu sama. Semua akun bertipe pendapatan/beban ikut — termasuk akun induk dan akun nonaktif yang masih
+     * punya mutasi di periode itu (uangnya tetap nyata).
+     *
+     * @return array{income: \Illuminate\Support\Collection, expense: \Illuminate\Support\Collection, total_income: float, total_expense: float, net_profit: float}
+     */
+    public function profitLoss(string $startDate, string $endDate): array
+    {
+        $load = fn (array $types, bool $isExpense) => ChartOfAccount::whereIn('type', $types)
+            ->with(['journalItems' => fn ($q) => $q->whereHas('journal', fn ($jq) => $jq->whereBetween('date', [$startDate, $endDate]))])
+            ->orderBy('code')
+            ->get()
+            ->map(function ($account) use ($isExpense) {
+                $debit = $account->journalItems->sum('debit');
+                $credit = $account->journalItems->sum('credit');
+                $account->period_balance = (float) ($isExpense ? $debit - $credit : $credit - $debit);
+
+                return $account;
+            })
+            ->filter(fn ($a) => $a->journalItems->isNotEmpty() && $a->period_balance != 0)
+            ->values();
+
+        $income = $load(ChartOfAccount::INCOME_TYPES, false);
+        $expense = $load(ChartOfAccount::EXPENSE_TYPES, true);
+        $totalIncome = (float) $income->sum('period_balance');
+        $totalExpense = (float) $expense->sum('period_balance');
+
+        return [
+            'income' => $income,
+            'expense' => $expense,
+            'total_income' => $totalIncome,
+            'total_expense' => $totalExpense,
+            'net_profit' => $totalIncome - $totalExpense,
+        ];
+    }
+
+    /**
      * Get a financial snapshot for a specific month/year
      */
     public function getFinancialSnapshot($month, $year)
@@ -544,19 +581,8 @@ class AccountingService
         $startDate = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
         $endDate = \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
 
-        // 1. Calculate Net Profit for the period
-        $income = JournalItem::whereHas('journal', function($q) use ($startDate, $endDate) {
-            $q->whereBetween('date', [$startDate, $endDate]);
-        })->whereHas('account', fn($q) => $q->whereIn('type', ['income', 'revenue']))->get();
-        
-        $totalIncome = $income->sum('credit') - $income->sum('debit');
-
-        $expense = JournalItem::whereHas('journal', function($q) use ($startDate, $endDate) {
-            $q->whereBetween('date', [$startDate, $endDate]);
-        })->whereHas('account', fn($q) => $q->whereIn('type', ['expense', 'cost_of_sales']))->get();
-        
-        $totalExpense = $expense->sum('debit') - $expense->sum('credit');
-        $netProfit = $totalIncome - $totalExpense;
+        // 1. Laba bersih periode — perhitungan yang sama dengan laporan Laba Rugi & dashboard
+        $netProfit = $this->profitLoss($startDate, $endDate)['net_profit'];
 
         // 2. Calculate Assets, Liabilities, Equity up to the end of period
         $accounts = ChartOfAccount::whereIn('type', ['asset', 'liability', 'equity'])->get();

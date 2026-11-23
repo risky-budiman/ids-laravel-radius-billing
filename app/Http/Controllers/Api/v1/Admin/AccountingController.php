@@ -28,8 +28,11 @@ class AccountingController extends Controller
             ->get()
             ->keyBy('account_id');
 
+        // Akun induk (punya akun rincian) tidak boleh dipakai untuk transaksi
+        $parentIds = $accounts->pluck('parent_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+
         // Build account items with direct balance computed in memory
-        $accountList = $accounts->map(function ($a) use ($directSums) {
+        $accountList = $accounts->map(function ($a) use ($directSums, $parentIds) {
             $sum = $directSums->get($a->id);
             $debit = $sum ? (float) $sum->total_debit : 0.0;
             $credit = $sum ? (float) $sum->total_credit : 0.0;
@@ -45,6 +48,7 @@ class AccountingController extends Controller
                 'type' => $a->type,
                 'balance' => (float) $directBalance,
                 'parent_id' => $a->parent_id,
+                'is_header' => in_array((int) $a->id, $parentIds, true),
             ];
         })->all();
 
@@ -158,37 +162,13 @@ class AccountingController extends Controller
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
 
-        // Income Accounts
-        $incomeAccounts = ChartOfAccount::whereIn('type', ['income', 'revenue'])
-            ->where('is_active', true)
-            ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                    $jq->whereBetween('date', [$startDate, $endDate]);
-                });
-            }])
-            ->get()
-            ->map(function($account) {
-                $account->period_balance = (float)($account->journalItems->sum('credit') - $account->journalItems->sum('debit'));
-                return $account;
-            });
-
-        // Expense Accounts
-        $expenseAccounts = ChartOfAccount::whereIn('type', ['expense', 'cost_of_sales'])
-            ->where('is_active', true)
-            ->with(['journalItems' => function($q) use ($startDate, $endDate) {
-                $q->whereHas('journal', function($jq) use ($startDate, $endDate) {
-                    $jq->whereBetween('date', [$startDate, $endDate]);
-                });
-            }])
-            ->get()
-            ->map(function($account) {
-                $account->period_balance = (float)($account->journalItems->sum('debit') - $account->journalItems->sum('credit'));
-                return $account;
-            });
-
-        $totalIncome = (float) $incomeAccounts->sum('period_balance');
-        $totalExpense = (float) $expenseAccounts->sum('period_balance');
-        $netProfit = $totalIncome - $totalExpense;
+        // Perhitungan bersama (sama dengan laporan web & dashboard)
+        $pl = app(\App\Services\AccountingService::class)->profitLoss($startDate, $endDate);
+        $incomeAccounts = $pl['income'];
+        $expenseAccounts = $pl['expense'];
+        $totalIncome = $pl['total_income'];
+        $totalExpense = $pl['total_expense'];
+        $netProfit = $pl['net_profit'];
 
         return response()->json([
             'total_revenue' => $totalIncome,

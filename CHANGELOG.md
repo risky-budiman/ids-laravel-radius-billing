@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.6.2] - 2026-11-24
+
+### Perbaikan
+- **accounting:** Lock header accounts and align dashboard with Profit & Loss
+
 ## [v1.6.1] - 2026-11-24
 
 ### Perbaikan

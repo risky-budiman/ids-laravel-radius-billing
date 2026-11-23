@@ -6,6 +6,15 @@
 
 Tipe akun: **Aset** (Kas & Bank 1001…, Piutang Pelanggan 1104, Persediaan 1105, PPN Masukan 1106), **Kewajiban** (Pendapatan Ditangguhkan 2102, hutang, PPN Keluaran), **Ekuitas**, **Pendapatan**, **Beban** (mis. material terpasang 5105). Menambah akun hanya administrator.
 
+### Akun induk (header)
+
+Akun yang punya akun rincian di bawahnya — mis. **1000 ASET, 2000 KEWAJIBAN, 3000 EKUITAS, 4000 PENDAPATAN, 5000 BEBAN / PENGELUARAN** — adalah **akun induk**: hanya untuk pengelompokan.
+
+- Akun induk **tidak muncul** di pilihan akun pada Catat Pengeluaran, Catat Pemasukan dan Jurnal Manual, dan **ditolak di server** (web & API `POST /finance/transaction`): *"Akun 5000 – BEBAN / PENGELUARAN adalah akun induk (header). Pilih akun rincian di bawahnya."* API `GET /accounting/coa` menandai akun induk dengan `is_header: true`.
+- Akun induk ditentukan otomatis dari struktur bagan akun: begitu sebuah akun diberi akun rincian, ia menjadi induk.
+- **Data lama**: transaksi yang terlanjur dicatat ke akun induk tetap dihitung di Laba Rugi dan dashboard, dan memunculkan peringatan kuning **"Ada transaksi tercatat di akun induk"** di Dashboard (semua periode) serta di laporan Laba Rugi (periode tampil), lengkap dengan tautan ke Jurnal Umum terfilter akun tersebut. Perbaiki lewat **Edit transaksi** (akun lama tampil dengan tanda *akun induk, ganti ke akun rincian* dan wajib diganti) atau jurnal koreksi (Dr akun rincian / Cr akun induk). Peringatan hilang bila saldo akun induk sudah bersih.
+- Peringatan hanya untuk akun induk Pendapatan/Beban (yang memengaruhi Laba Rugi). Rekening kas/bank yang tertaut ke akun induk aset (mis. 1001 Kas & Bank) tidak diperingatkan, tetapi sebaiknya ditautkan ke akun rincian di pengaturan rekening.
+
 ## Kapan Pendapatan Diakui
 
 Sistem memakai **basis kas untuk pendapatan**:
@@ -64,6 +73,8 @@ Import, cocok manual & abaikan tercatat di Log Aktivitas. Rekening Koran menautk
 ## Laporan
 
 Laba Rugi, Neraca, **Arus Kas** (metode langsung dengan klasifikasi per akun lawan), Buku Besar, Pusat Pajak PPN — lihat `docs/reports.md`.
+
+**Laba Rugi** (web & API), kartu *Laba Rugi Bulan Ini* di Dashboard dan snapshot tutup buku memakai **satu perhitungan yang sama**: semua akun bertipe pendapatan/beban pada periode itu, termasuk akun induk dan akun nonaktif yang masih punya mutasi. Sebelumnya dashboard melewatkan akun induk, sehingga *Pengeluaran* dan *Laba Bersih* bisa berbeda dari laporan (contoh November 2026: selisih Rp 792.210 di akun 5000).
 
 ## Tutup Buku
 

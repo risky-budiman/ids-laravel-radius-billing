@@ -66,6 +66,7 @@ class BankTransactionController extends Controller
     {
         $accounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
         $categories = ChartOfAccount::where('type', 'expense')
+            ->postable()
             ->where('is_active', true)
             ->orderBy('code')
             ->get();
@@ -76,7 +77,7 @@ class BankTransactionController extends Controller
     {
         $request->validate([
             'bank_account_id' => 'required|exists:bank_accounts,id',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'chart_of_account_id' => ['required', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
             'amount' => 'required|numeric|min:1',
             'transaction_date' => 'required|date',
             'description' => 'required|string|max:255',
@@ -172,6 +173,7 @@ class BankTransactionController extends Controller
 
         $accounts = $query->orderBy('bank_name')->get();
         $categories = ChartOfAccount::whereIn('type', ['income', 'equity'])
+            ->postable()
             ->where('is_active', true)
             ->orderBy('code')
             ->get();
@@ -183,7 +185,7 @@ class BankTransactionController extends Controller
     {
         $request->validate([
             'bank_account_id' => 'required|exists:bank_accounts,id',
-            'chart_of_account_id' => 'required|exists:chart_of_accounts,id',
+            'chart_of_account_id' => ['required', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'description' => 'required|string',
@@ -222,6 +224,8 @@ class BankTransactionController extends Controller
 
         $accounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
         $categories = ChartOfAccount::where('is_active', true)
+            ->where(fn ($q) => $q->whereDoesntHave('children')->orWhere('id', $bankTransaction->chart_of_account_id))
+            ->withCount('children')
             ->orderBy('code')
             ->get();
 
@@ -240,7 +244,7 @@ class BankTransactionController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'reference_number' => 'nullable|string|max:255',
-            'chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'chart_of_account_id' => ['nullable', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
         ]);
 
         DB::transaction(function () use ($request, $bankTransaction) {

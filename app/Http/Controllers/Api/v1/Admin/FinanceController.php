@@ -219,7 +219,7 @@ class FinanceController extends Controller
             'amount' => 'required|numeric|min:1',
             'description' => 'required|string|max:255',
             'transaction_date' => 'nullable|date',
-            'chart_of_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'chart_of_account_id' => ['nullable', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
             'reference_number' => 'nullable|string|max:255',
         ]);
 
