@@ -36,6 +36,21 @@ Semua daftar panjang (pelanggan, invoice, tiket, log, jurnal, inventaris, perang
 - di ponsel cukup **Hal X / Y** dengan tombol panah;
 - bila nomor halaman sudah tidak ada (misalnya setelah filter mempersempit hasil), tampil "Halaman X kosong" dengan tautan ke halaman 1.
 
+## Notifikasi
+
+Ikon **lonceng** di kanan atas menampilkan notifikasi yang ditujukan kepada Anda; angka merah = jumlah **belum dibaca** yang sebenarnya.
+
+| Jenis | Penerima |
+|---|---|
+| **Tiket baru** | Administrator, admin & teknisi yang aktif |
+| **Balasan pelanggan** pada tiket | Teknisi yang ditugaskan; bila belum ditugaskan, administrator/admin/teknisi aktif |
+| **Purchase order baru** | Administrator, admin & kasir yang aktif |
+
+- Panel dibagi **Hari ini / Kemarin / 7 hari terakhir / Lebih lama**, dengan tab **Semua** dan **Belum dibaca**. Klik notifikasi untuk membukanya (otomatis ditandai dibaca); arahkan kursor untuk **tandai dibaca** atau **hapus**.
+- **Lihat semua notifikasi** membuka halaman Notifikasi (`/admin/notifications`): daftar lengkap per halaman, tandai semua dibaca, dan **hapus yang sudah dibaca**.
+- Notifikasi baru masuk seketika lewat WebSocket (Reverb) dengan bunyi & toast; bila WebSocket tidak tersambung, jumlahnya tetap diperbarui otomatis setiap 60 detik saat tab aktif.
+- Notifikasi desktop: klik **Izinkan** pada pop-up, atau **Aktifkan** di panel lonceng setelah pop-up ditutup.
+
 ## Dukungan Sistem
 
 Jika Anda menemui kendala yang tidak tercakup dalam panduan ini, silakan merujuk ke bab **Troubleshooting** atau hubungi tim administrator IT perusahaan Anda.

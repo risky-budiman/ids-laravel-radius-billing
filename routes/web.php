@@ -82,29 +82,6 @@ Route::post('/webhooks/moota', [\App\Http\Controllers\PaymentWebhookController::
 Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknisi,kasir,sales,cs'])->group(function () {
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
-    // Test Realtime WebSocket & Notification Route
-    // Uji notifikasi WebSocket (tombol "Tes" di panel notifikasi) — administrator saja.
-    Route::post('test-realtime', function () {
-        $ticket = \App\Models\Ticket::latest()->first() ?? new \App\Models\Ticket([
-            'id' => 999,
-            'ticket_number' => 'TT/TEST/' . now()->format('His'),
-            'subject' => 'Test Realtime WebSocket ' . now()->format('H:i:s'),
-            'type' => 'gangguan',
-            'status' => 'open',
-            'priority' => 'high',
-        ]);
-
-        // 1. Broadcast TicketCreated event ke Reverb
-        event(new \App\Events\TicketCreated($ticket));
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Event WebSocket dan notifikasi berhasil ditembakkan!',
-            'ticket' => $ticket->ticket_number ?? 'TEST',
-            'time' => now()->toTimeString(),
-        ]);
-    })->middleware('role:administrator')->name('admin.test-realtime');
-
     // RADIUS Session Management
     // Dulu terbuka untuk semua staf (termasuk kasir/sales): memutus sesi SEMUA pelanggan
     Route::post('radius/disconnect-all', [\App\Http\Controllers\Admin\RadiusController::class, 'disconnectAll'])->middleware('role:administrator,admin')->name('radius.disconnect-all');
@@ -533,8 +510,14 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     Route::get('api/stos/{sto}/stbs', [\App\Http\Controllers\LocationDataController::class, 'apiStbs']);
     Route::get('api/search', [\App\Http\Controllers\SearchController::class, 'apiSearch'])->name('api.search');
     Route::get('api/customers/lookup', [\App\Http\Controllers\SearchController::class, 'customerLookup'])->middleware('throttle:120,1')->name('api.customers.lookup');
-    Route::get('api/notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('api.notifications');
+    Route::get('api/notifications', [\App\Http\Controllers\NotificationController::class, 'feed'])->name('api.notifications');
     Route::post('api/notifications/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('api.notifications.read');
+    // Halaman Notifikasi (semua staf; hanya notifikasi milik sendiri)
+    Route::get('notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::delete('notifications/read', [\App\Http\Controllers\NotificationController::class, 'destroyRead'])->name('notifications.destroy-read');
+    Route::get('notifications/{id}/open', [\App\Http\Controllers\NotificationController::class, 'open'])->name('notifications.open')->where('id', '[0-9a-fA-F-]{36}');
+    Route::delete('notifications/{id}',[\App\Http\Controllers\NotificationController::class, 'destroy'])->name('notifications.destroy')->where('id', '[0-9a-fA-F-]{36}');
     // Settings
     // Pengaturan Aplikasi: hanya administrator (dulu terbuka untuk semua staf)
     Route::get('/settings', [SettingController::class, 'index'])->middleware('role:administrator')->name('settings.index');

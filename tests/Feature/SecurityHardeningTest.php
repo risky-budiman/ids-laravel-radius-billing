@@ -40,13 +40,13 @@ class SecurityHardeningTest extends TestCase
         $this->postJson('/api/v1/admin/login', ['email' => 'x@example.test', 'password' => 'salah'])->assertStatus(429);
     }
 
-    public function test_realtime_test_endpoint_is_administrator_only_and_post(): void
+    public function test_realtime_test_endpoint_removed(): void
     {
-        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $this->actingAs($admin)->post(route('admin.test-realtime'))->assertForbidden();
-
+        // Tombol "Tes" di panel notifikasi menyiarkan ulang tiket terakhir sebagai "Tiket baru" ke semua staf
         $administrator = User::factory()->create(['role' => 'administrator', 'is_active' => true]);
-        $this->actingAs($administrator)->get('/admin/test-realtime')->assertStatus(405);
+        $this->actingAs($administrator)->post('/admin/test-realtime')->assertNotFound();
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.test-realtime'));
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Kirim notifikasi uji');
     }
 
     public function test_test_ping_route_removed(): void

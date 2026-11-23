@@ -76,7 +76,7 @@ class TicketReply extends Model
                     }
                 } else {
                     try {
-                        $staff = \App\Models\User::whereIn('role', ['administrator', 'admin', 'teknisi'])->get();
+                        $staff = \App\Models\User::whereIn('role', ['administrator', 'admin', 'teknisi'])->where('is_active', true)->get();
                         foreach ($staff as $admin) {
                             $admin->notify(new \App\Notifications\TicketCreatedNotification($ticket));
                         }

@@ -121,162 +121,122 @@
 
             @unless($isPortal)
             {{-- Notifikasi --}}
-            <div class="relative" x-data="{
-                notifications: {},
-                unreadCount: 0,
-                isOpen: false,
-                lastAlertTime: 0,
-                needPermission: ('Notification' in window && Notification.permission !== 'granted'),
-                requestSoundPermission() {
-                    if (typeof window.requestDesktopNotificationPermission === 'function') {
-                        window.requestDesktopNotificationPermission();
-                    } else if (typeof window.playNotificationChime === 'function') {
-                        window.playNotificationChime();
-                    }
-                    if ('Notification' in window) {
-                        Notification.requestPermission().then(perm => { this.needPermission = (perm !== 'granted'); });
-                    }
-                },
-                showToast(msg) {
-                    if (msg && typeof window.showGlobalToast === 'function') window.showGlobalToast(msg);
-                },
-                triggerAlert(msg) {
-                    const now = Date.now();
-                    if (now - this.lastAlertTime < 1500) return; // cegah notifikasi ganda
-                    this.lastAlertTime = now;
-                    this.fetchNotifications();
-                    if (msg) {
-                        this.showToast(msg);
-                        if ('Notification' in window && Notification.permission === 'granted') {
-                            const notifTitle = '{{ addslashes(get_setting('company_name', 'Radius ISP')) }} - Notifikasi';
-                            const notifOptions = {
-                                body: msg,
-                                icon: '{{ asset('favicon.png') }}',
-                                badge: '{{ asset('favicon.png') }}',
-                                tag: 'ticket-notif-' + Date.now(),
-                                renotify: true,
-                                silent: false
-                            };
-                            if ('serviceWorker' in navigator) {
-                                navigator.serviceWorker.ready.then(reg => reg.showNotification(notifTitle, notifOptions))
-                                    .catch(() => { try { new Notification(notifTitle, notifOptions); } catch(e) {} });
-                            } else {
-                                try { new Notification(notifTitle, notifOptions); } catch(e) {}
-                            }
-                        }
-                    } else {
-                        this.playNotificationSound();
-                    }
-                },
-                fetchNotifications() {
-                    fetch('{{ route('api.notifications') }}', { headers: { 'Accept': 'application/json' } })
-                        .then(res => res.json())
-                        .then(data => {
-                            this.notifications = data;
-                            this.unreadCount = data['Belum Dibaca'] ? data['Belum Dibaca'].length : 0;
-                        })
-                        .catch(err => console.error('Notification fetch error:', err));
-                },
-                initWebSocket() {
-                    const setup = () => {
-                        if (!window.Echo) { setTimeout(setup, 300); return; }
-                        const userId = {{ auth()->id() ?? 'null' }};
-                        if (!userId) return;
-                        window.Echo.private(`App.Models.User.${userId}`)
-                            .notification((notification) => this.triggerAlert(notification.message || 'Notifikasi Baru'));
-                        window.Echo.private('admin.tickets')
-                            .listen('.ticket.created', (e) => {
-                                const num = e.ticket ? e.ticket.ticket_number : '';
-                                const sub = e.ticket ? e.ticket.subject : 'Tiket Baru';
-                                this.triggerAlert(`Tiket baru #${num} — ${sub}`);
-                            })
-                            .listen('.ticket.reply.created', (e) => {
-                                const num = e.reply ? e.reply.ticket_number : '';
-                                const msg = e.reply ? e.reply.message : 'Balasan Baru';
-                                this.triggerAlert(`Balasan tiket #${num}: ${msg}`);
-                            })
-                            .listen('.ticket.updated', () => this.fetchNotifications());
-                    };
-                    setup();
-                },
-                playNotificationSound() {
-                    if (typeof window.playNotificationChime === 'function') window.playNotificationChime();
-                },
-                testRealtime() {
-                    fetch('{{ route('admin.test-realtime') }}', {
-                        method: 'POST',
-                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }
-                    }).then(r => r.json()).catch(e => console.error('Test error:', e));
-                },
-                markAllRead() {
-                    fetch('{{ route('api.notifications.read') }}', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }
-                    }).then(() => { this.notifications = {}; this.unreadCount = 0; this.isOpen = false; });
-                },
-                markAsRead(id) {
-                    fetch('{{ route('api.notifications.read') }}', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
-                        body: JSON.stringify({ id: id })
-                    }).then(() => this.fetchNotifications());
-                }
-            }" x-init="fetchNotifications(); initWebSocket();">
-                <button type="button" @click="isOpen = !isOpen" class="btn-ghost btn-icon relative" aria-label="Notifikasi">
+            <div class="relative" x-data="notificationBell({
+                    feedUrl: @js(route('api.notifications')),
+                    readUrl: @js(route('api.notifications.read')),
+                    destroyUrl: @js(route('notifications.destroy', '00000000-0000-0000-0000-000000000000')),
+                    openUrl: @js(route('notifications.open', '00000000-0000-0000-0000-000000000000')),
+                    userId: @js(auth()->id()),
+                    appName: @js(get_setting('company_name', 'Radius ISP')),
+                    icon: @js(asset('favicon.png')),
+                 })" x-init="init()" @keydown.escape.window="isOpen = false">
+                <button type="button" @click="toggle()" class="btn-ghost btn-icon relative" :aria-expanded="isOpen"
+                        :aria-label="unreadCount ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'">
                     <x-icon name="bell" class="w-5 h-5" />
                     <span x-show="unreadCount > 0" x-cloak x-text="unreadCount > 99 ? '99+' : unreadCount"
                           class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold leading-4 text-center ring-2 ring-white dark:ring-surface-900"></span>
                 </button>
 
-                <div x-show="isOpen" x-cloak @click.outside="isOpen = false" x-transition.opacity.duration.150ms
-                     class="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] card shadow-elevated overflow-hidden z-50">
-                    <div class="flex items-center justify-between px-4 py-3 border-b border-surface-200 dark:border-surface-800">
-                        <p class="text-sm font-semibold text-surface-900 dark:text-white">Notifikasi</p>
-                        <div class="flex items-center gap-1">
-                            @if($isAdministratorUser)
-                                <button type="button" @click.stop="testRealtime" class="btn-ghost btn-sm !h-7" title="Kirim notifikasi uji">Tes</button>
-                            @endif
-                            <button type="button" @click="markAllRead" class="btn-ghost btn-sm !h-7 !text-primary-600 dark:!text-primary-400">Tandai semua dibaca</button>
+                <div x-show="isOpen" x-cloak @click.outside="isOpen = false"
+                     x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                     class="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[26rem] card shadow-elevated overflow-hidden z-50 flex flex-col max-h-[calc(100vh-5rem)]"
+                     role="dialog" aria-label="Notifikasi">
+                    {{-- Kepala --}}
+                    <div class="px-4 pt-3.5 pb-3 border-b border-surface-200 dark:border-surface-800">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <p class="text-[15px] font-semibold text-surface-900 dark:text-white">Notifikasi</p>
+                                <span x-show="unreadCount > 0" x-cloak class="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-300"
+                                      x-text="`${unreadCount} baru`"></span>
+                            </div>
+                            <div class="flex items-center gap-0.5">
+                                <button type="button" @click="markAllRead()" :disabled="!unreadCount"
+                                        class="btn-ghost btn-sm !h-7 !px-2 text-xs !text-primary-600 dark:!text-primary-400 disabled:!text-surface-400 disabled:cursor-not-allowed"
+                                        title="Tandai semua sudah dibaca">
+                                    <x-icon name="check" class="w-3.5 h-3.5" /> Tandai semua dibaca
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mt-3 inline-flex rounded-lg bg-surface-100 p-0.5 text-xs font-medium dark:bg-surface-800" role="tablist">
+                            <button type="button" role="tab" @click="setFilter('all')" :aria-selected="filter === 'all'"
+                                    class="rounded-md px-3 py-1 transition" :class="filter === 'all' ? 'bg-white text-surface-900 shadow-sm dark:bg-surface-700 dark:text-white' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400'">Semua</button>
+                            <button type="button" role="tab" @click="setFilter('unread')" :aria-selected="filter === 'unread'"
+                                    class="rounded-md px-3 py-1 transition" :class="filter === 'unread' ? 'bg-white text-surface-900 shadow-sm dark:bg-surface-700 dark:text-white' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400'">Belum dibaca</button>
                         </div>
                     </div>
 
-                    <div x-show="needPermission" x-cloak class="flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200/70 dark:border-amber-500/20">
-                        <span class="text-xs text-amber-800 dark:text-amber-300">Aktifkan suara & notifikasi desktop</span>
-                        <button type="button" @click.stop="requestSoundPermission" class="btn btn-sm !h-7 bg-amber-500 text-white hover:bg-amber-600">Aktifkan</button>
+                    <div x-show="needPermission" x-cloak class="flex items-center justify-between gap-3 px-4 py-2 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-200/70 dark:border-amber-500/20">
+                        <span class="text-xs text-amber-800 dark:text-amber-300">Aktifkan suara & notifikasi desktop agar tidak terlewat.</span>
+                        <button type="button" @click.stop="requestPermission()" class="btn btn-sm !h-7 shrink-0 bg-amber-500 text-white hover:bg-amber-600">Aktifkan</button>
                     </div>
 
-                    <div class="max-h-96 overflow-y-auto">
-                        <template x-if="unreadCount === 0 && Object.keys(notifications).length === 0">
-                            <div class="px-6 py-10 text-center">
-                                <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center text-surface-400">
-                                    <x-icon name="inbox" class="w-5 h-5" />
-                                </div>
-                                <p class="text-sm font-medium text-surface-700 dark:text-surface-200">Semua sudah dibaca</p>
-                                <p class="text-xs text-surface-500 dark:text-surface-400 mt-0.5">Notifikasi baru akan muncul di sini.</p>
-                            </div>
-                        </template>
-
-                        <template x-for="(items, group) in notifications" :key="group">
-                            <div>
-                                <div class="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-surface-500 dark:text-surface-400 bg-surface-50 dark:bg-surface-800/50" x-text="group"></div>
-                                <template x-for="notif in items" :key="notif.id">
-                                    <div @click="if(notif.data.url) { markAsRead(notif.id); window.location.href = notif.data.url; }"
-                                         class="flex items-start gap-3 px-4 py-3 border-b last:border-0 border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/40 cursor-pointer transition-colors">
-                                        <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="notif.read_at ? 'bg-transparent' : 'bg-primary-500'"></span>
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm leading-snug" :class="notif.read_at ? 'text-surface-500 dark:text-surface-400' : 'text-surface-900 dark:text-surface-100'" x-text="notif.data.message"></p>
-                                            <p class="text-xs text-surface-400 mt-1" x-text="new Date(notif.created_at).toLocaleString('id-ID')"></p>
-                                        </div>
-                                        <template x-if="!notif.read_at">
-                                            <button type="button" @click.stop="markAsRead(notif.id)" class="p-1 rounded text-surface-400 hover:text-primary-600" title="Tandai sudah dibaca">
-                                                <x-icon name="check" class="w-4 h-4" />
-                                            </button>
-                                        </template>
+                    {{-- Daftar --}}
+                    <div class="flex-1 overflow-y-auto overscroll-contain sm:max-h-[26rem]">
+                        <template x-if="loading && !loaded">
+                            <div class="divide-y divide-surface-100 dark:divide-surface-800">
+                                <template x-for="i in 4" :key="i">
+                                    <div class="flex gap-3 px-4 py-3.5 animate-pulse">
+                                        <div class="h-9 w-9 rounded-full bg-surface-100 dark:bg-surface-800"></div>
+                                        <div class="flex-1 space-y-2 py-1"><div class="h-3 w-2/3 rounded bg-surface-100 dark:bg-surface-800"></div><div class="h-3 w-1/2 rounded bg-surface-100 dark:bg-surface-800"></div></div>
                                     </div>
                                 </template>
                             </div>
                         </template>
+
+                        <template x-if="error && !items.length">
+                            <div class="px-6 py-10 text-center">
+                                <p class="text-sm font-medium text-surface-700 dark:text-surface-200">Notifikasi gagal dimuat</p>
+                                <button type="button" @click="fetchFeed()" class="mt-2 text-xs font-medium text-primary-600 hover:underline dark:text-primary-400">Coba lagi</button>
+                            </div>
+                        </template>
+
+                        <template x-if="loaded && !error && !items.length">
+                            <div class="px-6 py-12 text-center">
+                                <div class="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-surface-100 text-surface-400 dark:bg-surface-800">
+                                    <x-icon name="inbox" class="h-5 w-5" />
+                                </div>
+                                <p class="text-sm font-medium text-surface-700 dark:text-surface-200" x-text="filter === 'unread' ? 'Semua sudah dibaca' : 'Belum ada notifikasi'"></p>
+                                <p class="mt-0.5 text-xs text-surface-500 dark:text-surface-400">Notifikasi tiket, balasan pelanggan & purchase order muncul di sini.</p>
+                            </div>
+                        </template>
+
+                        <template x-for="group in grouped" :key="group.day">
+                            <section>
+                                <p class="sticky top-0 z-[1] bg-white/95 px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-surface-400 backdrop-blur dark:bg-surface-900/95 dark:text-surface-500" x-text="group.day"></p>
+                                <template x-for="n in group.items" :key="n.id">
+                                    <div class="group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-50 dark:hover:bg-surface-800/40"
+                                         :class="!n.read && 'bg-primary-50/40 dark:bg-primary-500/[0.06]'"
+                                         @click="open(n)" @keydown.enter="open(n)" tabindex="0" role="link">
+                                        <span class="relative mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full" :class="toneClass(n.tone)">
+                                            <span x-show="n.icon === 'ticket'"><x-icon name="ticket" class="h-[18px] w-[18px]" /></span>
+                                            <span x-show="n.icon === 'chat'"><x-icon name="chat" class="h-[18px] w-[18px]" /></span>
+                                            <span x-show="n.icon === 'receipt'"><x-icon name="receipt" class="h-[18px] w-[18px]" /></span>
+                                            <span x-show="!['ticket', 'chat', 'receipt'].includes(n.icon)"><x-icon name="bell" class="h-[18px] w-[18px]" /></span>
+                                        </span>
+                                        <div class="min-w-0 flex-1 pr-6">
+                                            <p class="text-sm leading-snug" :class="n.read ? 'text-surface-600 dark:text-surface-300' : 'font-semibold text-surface-900 dark:text-white'" x-text="n.title"></p>
+                                            <p x-show="n.body" class="mt-0.5 line-clamp-2 text-[13px] leading-snug text-surface-500 dark:text-surface-400" x-text="n.body"></p>
+                                            <p class="mt-1 text-[11px] text-surface-400 dark:text-surface-500" :title="n.created_at ? new Date(n.created_at).toLocaleString('id-ID') : ''" x-text="n.time"></p>
+                                        </div>
+                                        <span x-show="!n.read" class="absolute right-4 top-4 h-2 w-2 rounded-full bg-primary-500 group-hover:hidden"></span>
+                                        <div class="absolute right-2 top-2.5 hidden items-center gap-0.5 group-hover:flex group-focus-within:flex">
+                                            <button type="button" x-show="!n.read" @click.stop="markRead(n)" class="rounded-md p-1.5 text-surface-400 hover:bg-surface-200/70 hover:text-primary-600 dark:hover:bg-surface-700" title="Tandai sudah dibaca">
+                                                <x-icon name="check" class="h-4 w-4" />
+                                            </button>
+                                            <button type="button" @click.stop="remove(n)" class="rounded-md p-1.5 text-surface-400 hover:bg-surface-200/70 hover:text-rose-600 dark:hover:bg-surface-700" title="Hapus notifikasi">
+                                                <x-icon name="x" class="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </section>
+                        </template>
                     </div>
+
+                    <a href="{{ route('notifications.index') }}" class="flex items-center justify-center gap-1 border-t border-surface-200 bg-surface-50/70 px-4 py-2.5 text-sm font-medium text-primary-600 hover:bg-surface-100 dark:border-surface-800 dark:bg-surface-800/30 dark:text-primary-400 dark:hover:bg-surface-800/60">
+                        Lihat semua notifikasi <x-icon name="chevron-right" class="h-3.5 w-3.5" />
+                    </a>
                 </div>
             </div>
             @endunless

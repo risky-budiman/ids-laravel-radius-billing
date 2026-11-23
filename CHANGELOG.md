@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.8.0] - 2026-11-24
+
+### Fitur baru
+- **notifications:** Redesigned bell panel, notifications page and fixes
+
 ## [v1.7.0] - 2026-11-24
 
 ### Fitur baru

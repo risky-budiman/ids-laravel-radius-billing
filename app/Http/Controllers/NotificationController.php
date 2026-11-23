@@ -2,56 +2,87 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\NotificationPresenter;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
+/**
+ * Notifikasi staf (lonceng di navbar & halaman Notifikasi). Setiap notifikasi sudah ditujukan ke penerimanya
+ * saat dikirim, jadi tidak ada penyaringan per role di sini.
+ */
 class NotificationController extends Controller
 {
-    public function index()
+    /** JSON untuk panel lonceng: jumlah belum dibaca yang sebenarnya + 15 notifikasi terbaru. */
+    public function feed(Request $request)
     {
-        $user = Auth::user();
-        
-        // Fetch latest 10 unread and 10 read notifications
-        $unread = $user->unreadNotifications()->latest()->take(10)->get();
-        $read = $user->notifications()->whereNotNull('read_at')->latest()->take(10)->get();
-        
-        // Filter for Kasir: Only Billing/Invoice notifications
-        if ($user->isKasir()) {
-            $unread = $unread->filter(function($notif) {
-                return str_contains($notif->type, 'Invoice');
-            });
-            $read = $read->filter(function($notif) {
-                return str_contains($notif->type, 'Invoice');
-            });
-        }
+        $user = $request->user();
+        $filter = $request->query('filter') === 'unread' ? 'unread' : 'all';
 
-        // Merge and sort by created_at desc within their respective scopes, then group
-        $all = $unread->concat($read);
+        $query = $filter === 'unread' ? $user->unreadNotifications() : $user->notifications();
 
-        $grouped = $all->groupBy(function($notif) {
-            return $notif->read_at === null ? 'Belum Dibaca' : 'Sudah Dibaca';
-        });
-
-        // Ensure keys order: 'Belum Dibaca' first, then 'Sudah Dibaca'
-        $orderedGrouped = collect([]);
-        if ($grouped->has('Belum Dibaca')) {
-            $orderedGrouped->put('Belum Dibaca', $grouped->get('Belum Dibaca'));
-        }
-        if ($grouped->has('Sudah Dibaca')) {
-            $orderedGrouped->put('Sudah Dibaca', $grouped->get('Sudah Dibaca'));
-        }
-
-        return response()->json($orderedGrouped);
+        return response()->json([
+            'unread_count' => $user->unreadNotifications()->count(),
+            'items' => $query->latest()->take(15)->get()->map(fn ($n) => NotificationPresenter::present($n))->values(),
+        ]);
     }
 
+    /** Halaman Notifikasi: semua notifikasi dengan filter & halaman. */
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $filter = $request->query('filter') === 'unread' ? 'unread' : 'all';
+        $query = $filter === 'unread' ? $user->unreadNotifications() : $user->notifications();
+
+        $notifications = $query->latest()->paginate(20)->withQueryString();
+        $items = $notifications->getCollection()->map(fn ($n) => NotificationPresenter::present($n));
+
+        return view('notifications.index', [
+            'notifications' => $notifications,
+            'groups' => $items->groupBy('day'),
+            'filter' => $filter,
+            'unreadCount' => $user->unreadNotifications()->count(),
+            'totalCount' => $user->notifications()->count(),
+        ]);
+    }
+
+    /** Tandai satu (id) atau semua notifikasi sudah dibaca. */
     public function markAsRead(Request $request)
     {
-        if ($request->id) {
-            Auth::user()->unreadNotifications->where('id', $request->id)->markAsRead();
-        } else {
-            Auth::user()->unreadNotifications->markAsRead();
+        $request->validate(['id' => 'nullable|string|max:64']);
+        $query = $request->user()->unreadNotifications();
+        if ($request->filled('id')) {
+            $query->whereKey($request->input('id'));
         }
+        $query->update(['read_at' => now()]);
 
-        return response()->json(['success' => true]);
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'unread_count' => $request->user()->unreadNotifications()->count()])
+            : back()->with('success', 'Notifikasi ditandai sudah dibaca.');
+    }
+
+    /** Buka notifikasi: tandai dibaca lalu arahkan ke tautannya (atau kembali ke daftar bila tanpa tautan). */
+    public function open(Request $request, string $id)
+    {
+        $notification = $request->user()->notifications()->whereKey($id)->firstOrFail();
+        $notification->markAsRead();
+
+        return redirect(NotificationPresenter::present($notification)['url'] ?? route('notifications.index'));
+    }
+
+    /** Hapus satu notifikasi milik pengguna. */
+    public function destroy(Request $request, string $id)
+    {
+        $request->user()->notifications()->whereKey($id)->delete();
+
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'unread_count' => $request->user()->unreadNotifications()->count()])
+            : back()->with('success', 'Notifikasi dihapus.');
+    }
+
+    /** Hapus semua notifikasi yang sudah dibaca. */
+    public function destroyRead(Request $request)
+    {
+        $deleted = $request->user()->readNotifications()->delete();
+
+        return back()->with('success', $deleted ? "{$deleted} notifikasi yang sudah dibaca dihapus." : 'Tidak ada notifikasi yang sudah dibaca.');
     }
 }
