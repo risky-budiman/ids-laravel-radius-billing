@@ -72,5 +72,6 @@ Checklist:
 ## Bagian C – SOP input (semua penginput transaksi)
 
 - [ ] Sosialisasi: pilih akun rincian (5101–5202), jangan akun induk 5000.
-- [ ] Buat daftar padanan keterangan → akun (mis. materai/ATK → Beban Administrasi, ongkir material → 5116).
+- [x] Buat daftar padanan keterangan → akun (mis. materai/ATK → Beban Administrasi, ongkir material → 5116).
+      → `docs/accounting.md` › *SOP input pengeluaran* (juga tampil di menu Dokumentasi aplikasi).
 - [ ] Review mingguan: filter Jurnal Umum per akun 5000; hasil harus kosong.

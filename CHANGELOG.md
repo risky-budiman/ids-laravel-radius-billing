@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.8] - 2026-11-24
+
+### Peningkatan
+- **accounting:** SOP for choosing expense accounts
+
 ## [v1.9.7] - 2026-11-24
 
 ### Perbaikan

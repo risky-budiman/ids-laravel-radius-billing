@@ -27,6 +27,29 @@ Sistem memakai **basis kas untuk pendapatan**:
 
 Jadi Laba Rugi hanya memuat tagihan yang benar-benar dibayar.
 
+### SOP input pengeluaran (pilih akun rincian)
+
+Saat **Catat Pengeluaran**, pilih akun **rincian** (5101 dst.), bukan akun induk 5000 — aplikasi sudah menolaknya, tetapi akun rincian yang salah tetap membuat laporan per jenis beban keliru. Padanan yang dipakai:
+
+| Keterangan transaksi | Akun |
+|---|---|
+| Tagihan bandwidth / upstream / IP transit | 5101 Beban Bandwidth |
+| Gaji, honor, THR, lembur | 5102 Beban Gaji |
+| Listrik kantor & POP, token listrik | 5103 Beban Listrik |
+| Sewa kantor, lahan/tiang POP; materai & biaya dokumen kontrak sewa | 5104 Beban Sewa |
+| BBM, top up saldo operasional tim lapangan, service kendaraan operasional, makan/uang jalan lapangan | 5105 Beban Operasional Lapangan |
+| Perbaikan jaringan, splicing, service AC/perangkat POP | 5106 Beban Maintenance Jaringan |
+| Biaya admin rekening bulanan | 5107 Beban Admin Bank |
+| Biaya transfer antarbank | 5108 Beban Transfer Bank |
+| Biaya payment gateway | 5109 Beban Payment Gateway |
+| Ongkos kirim & belanja material habis pakai (kabel, konektor, aksesoris) | *Belanja Material & Aksesoris* (mis. 5116) — **barang stok gudang** dicatat lewat Purchase Order, bukan pengeluaran |
+| Kwitansi, materai (non-kontrak), ATK, cetak/fotokopi | *Beban Administrasi & ATK* — buat di Bagan Akun bila belum ada (mis. 5119, induk 5000) |
+| WhatsApp Business, langganan aplikasi/software, domain & hosting | *Beban Langganan Software* — buat bila belum ada (mis. 5120, induk 5000) |
+
+Tidak diinput manual (dijurnal otomatis): komisi mitra (5110), komisi sales (5111), penyusutan (5201). Tidak yakin → tanyakan penanggung jawab keuangan sebelum menyimpan; salah akun bisa dibetulkan lewat **Edit transaksi**.
+
+**Review mingguan:** buka Jurnal Umum dengan filter akun *5000 – BEBAN / PENGELUARAN* (kosongkan tanggal) — hasilnya harus kosong. Dashboard dan laporan Laba Rugi juga menampilkan peringatan kuning bila akun induk masih berisi transaksi.
+
 ### Pengakuan pendapatan saat invoice dibayar
 
 Jurnal `REV-…`: **Dr Pendapatan Ditangguhkan (2102)** sebesar total invoice, **Dr Diskon Penjualan (4105)** sebesar diskon; **Cr Pendapatan Internet (4101)** (harga sebelum diskon), **Cr PPN (2103)**, dan **Cr Pendapatan Denda Keterlambatan (4104)** bila ada denda. Sebelum versi ini diskon tidak dicatat sehingga jurnal invoice berdiskon tidak seimbang (kredit lebih besar sebesar diskon); invoice yang dibayar setelah update tercatat seimbang.
