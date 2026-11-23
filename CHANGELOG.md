@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.5.186] - 2026-11-24
+
+### Perbaikan
+- **changelog:** Bump version by commit type instead of always patch
+
 ## [v1.5.185] - 2026-11-18
 
 ### Perbaikan

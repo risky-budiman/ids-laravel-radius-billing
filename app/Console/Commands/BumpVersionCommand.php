@@ -12,7 +12,7 @@ class BumpVersionCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'app:bump-version {type=patch : Type of bump: patch, minor, major, or explicit version number}';
+    protected $signature = 'app:bump-version {type=patch : patch, minor, major, auto (dari pesan commit terakhir), atau nomor versi}';
 
     /**
      * The console command description.
@@ -29,6 +29,11 @@ class BumpVersionCommand extends Command
         $versionFile = base_path('VERSION');
         $currentVersion = file_exists($versionFile) ? trim(file_get_contents($versionFile)) : '1.0.0';
         $type = strtolower($this->argument('type'));
+        if ($type === 'auto') {
+            // Dipakai hook post-commit: pesan commit yang baru dibuat menentukan jenis kenaikan
+            $message = (string) shell_exec('git log -1 --format=%B');
+            $type = \App\Support\VersionBumpRule::fromMessage($message);
+        }
 
         $parts = explode('.', ltrim($currentVersion, 'v'));
         $major = (int)($parts[0] ?? 1);
@@ -50,15 +55,15 @@ class BumpVersionCommand extends Command
         } elseif (preg_match('/^\d+\.\d+\.\d+$/', $type)) {
             $newVersion = $type;
         } else {
-            $this->error("Invalid bump type '{$type}'. Use: patch, minor, major, or a specific version like 1.6.0");
+            $this->error("Invalid bump type '{$type}'. Use: patch, minor, major, auto, or a specific version like 1.6.0");
             return 1;
         }
 
         file_put_contents($versionFile, $newVersion);
         $this->info("🚀 Version bumped: v{$currentVersion} -> v{$newVersion}");
 
-        // CHANGELOG.md disusun hook post-commit (app:generate-changelog --write), setelah pesan commit
-        // ini tersedia — di pre-commit pesannya belum ada, sehingga versi ini dulu tercatat tanpa isinya.
+        // Hook post-commit memanggil `app:bump-version auto` lalu `app:generate-changelog --write` dan
+        // meng-amend commit yang sama dengan VERSION + CHANGELOG.md.
 
         return 0;
     }
