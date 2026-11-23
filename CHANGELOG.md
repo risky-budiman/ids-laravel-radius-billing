@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.1] - 2026-11-24
+
+### Peningkatan
+- **changelog:** Use sample versions that never match the real version
+
 ## [v1.9.0] - 2026-11-24
 
 ### Fitur baru

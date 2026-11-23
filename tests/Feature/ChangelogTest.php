@@ -55,13 +55,13 @@ class ChangelogTest extends TestCase
 
     public function test_changelog_page_renders_sorted_by_version(): void
     {
-        Changelog::create(['version' => 'v1.10.0', 'title' => 't', 'description' => '[Fitur baru] Sepuluh', 'type' => 'feature', 'release_date' => '2026-02-01']);
-        Changelog::create(['version' => 'v1.9.0', 'title' => 't', 'description' => '[Perbaikan] Sembilan', 'type' => 'fix', 'release_date' => '2026-01-01']);
+        Changelog::create(['version' => 'v90.10.0', 'title' => 't', 'description' => '[Fitur baru] Sepuluh', 'type' => 'feature', 'release_date' => '2026-02-01']);
+        Changelog::create(['version' => 'v90.9.0', 'title' => 't', 'description' => '[Perbaikan] Sembilan', 'type' => 'fix', 'release_date' => '2026-01-01']);
         Changelog::create(['version' => 'v' . ltrim(app_version(), 'v'), 'title' => 't', 'description' => 'Sekarang', 'type' => 'fix', 'release_date' => '2026-01-01']);
 
         $this->actingAs(User::factory()->create(['role' => 'administrator', 'is_active' => true]))
             ->get(route('changelog.index'))->assertOk()
-            ->assertSeeInOrder(['v1.10.0', 'Sepuluh', 'v1.9.0', 'Sembilan'])
+            ->assertSeeInOrder(['v90.10.0', 'Sepuluh', 'v90.9.0', 'Sembilan'])
             ->assertSee('Versi terpasang');
     }
 }
