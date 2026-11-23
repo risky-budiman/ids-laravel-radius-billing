@@ -130,6 +130,11 @@ class OptionalFeaturesTest extends TestCase
 
         $this->artisan('app:process-billing')->assertSuccessful();
         $this->assertSame(7500.0, (float) $inv->fresh()->late_fee);
+
+        // Invoice gabungan: persen hanya dari tagihannya sendiri, bukan dari tunggakan yang digabung
+        $merged = $this->invoice($c, ['amount' => 300000, 'subtotal' => 100000, 'carried_over_amount' => 200000,
+            'period_start' => '2026-09-01', 'period_end' => '2026-09-30']);
+        $this->assertSame(5000.0, app(LateFeeService::class)->feeFor($merged));
     }
 
     public function test_payment_journal_is_balanced_for_discounted_invoice(): void

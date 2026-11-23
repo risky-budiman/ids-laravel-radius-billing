@@ -39,8 +39,11 @@ class LateFeeService
         if ($cfg['value'] <= 0) {
             return 0.0;
         }
+        // Persen dari tagihan invoice ini sendiri: tunggakan gabungan (carried_over_amount) tidak ikut,
+        // karena tunggakan itu bisa sudah didenda di invoice asalnya (hindari denda ganda)
+        $base = max(0, (float) $invoice->amount - (float) $invoice->carried_over_amount);
         $fee = $cfg['type'] === 'percent'
-            ? ((float) $invoice->amount * min($cfg['value'], OptionalFeatures::LATE_FEE_MAX_PERCENT) / 100)
+            ? ($base * min($cfg['value'], OptionalFeatures::LATE_FEE_MAX_PERCENT) / 100)
             : $cfg['value'];
 
         return round(max(0, $fee));
