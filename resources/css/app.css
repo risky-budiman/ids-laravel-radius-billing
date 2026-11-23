@@ -257,3 +257,75 @@
     .table [class*="min-w-"] { min-width: 0 !important; }
     .table .badge, .table [class^="badge-"] { padding: 0 4px !important; box-shadow: none !important; }
 }
+
+/* ==========================================================================
+   Dokumentasi (/docs) — tipografi konten Markdown
+   ========================================================================== */
+@layer components {
+    .docs-prose {
+        @apply text-[15px] leading-7 text-surface-700 dark:text-surface-300;
+    }
+    .docs-prose > :first-child { @apply mt-0; }
+
+    .docs-prose h2 {
+        @apply relative mt-12 mb-4 scroll-mt-24 border-t border-surface-200 pt-8 text-xl font-semibold tracking-tight text-surface-900 dark:border-surface-800 dark:text-white;
+    }
+    .docs-prose > h2:first-child { @apply border-t-0 pt-0; }
+    .docs-prose h3 {
+        @apply relative mt-8 mb-3 scroll-mt-24 text-base font-semibold text-surface-900 dark:text-white;
+    }
+    .docs-prose h4 { @apply mt-6 mb-2 text-sm font-semibold uppercase tracking-wide text-surface-500 dark:text-surface-400; }
+    .docs-anchor {
+        @apply ml-2 font-normal text-surface-300 no-underline opacity-0 transition-opacity hover:text-primary-500 dark:text-surface-600;
+    }
+    .docs-prose h2:hover .docs-anchor, .docs-prose h3:hover .docs-anchor, .docs-anchor:focus { @apply opacity-100; }
+
+    .docs-prose p { @apply my-4; }
+    .docs-prose a:not(.docs-anchor) {
+        @apply font-medium text-primary-600 underline decoration-primary-300 underline-offset-2 hover:decoration-primary-600 dark:text-primary-400 dark:decoration-primary-500/40;
+    }
+    .docs-prose strong { @apply font-semibold text-surface-900 dark:text-white; }
+    .docs-prose hr { @apply my-10 border-surface-200 dark:border-surface-800; }
+    /* Pemisah `---` sebelum subjudul: subjudul sudah bergaris atas */
+    .docs-prose hr:has(+ h2), .docs-prose > hr:first-child { @apply hidden; }
+    .docs-lead strong { @apply font-semibold text-surface-700 dark:text-surface-200; }
+    .docs-lead code { @apply rounded bg-surface-100 px-1 font-mono text-[0.85em] dark:bg-surface-800; }
+
+    .docs-prose ul, .docs-prose ol { @apply my-4 space-y-2 pl-6; }
+    .docs-prose ul { @apply list-disc marker:text-primary-400; }
+    .docs-prose ol { @apply list-decimal marker:font-semibold marker:text-surface-400; }
+    .docs-prose li > ul, .docs-prose li > ol { @apply my-2; }
+    .docs-prose li { @apply pl-1; }
+    /* Daftar centang (- [ ]) */
+    .docs-prose li:has(> input[type="checkbox"]) { @apply -ml-6 list-none; }
+    .docs-prose input[type="checkbox"] { @apply mr-2 h-4 w-4 -translate-y-px rounded border-surface-300 text-primary-600 dark:border-surface-600 dark:bg-surface-800; }
+
+    .docs-prose code {
+        @apply rounded-md border border-surface-200 bg-surface-50 px-1.5 py-0.5 font-mono text-[0.85em] text-surface-800 dark:border-surface-700/70 dark:bg-surface-800/70 dark:text-surface-200;
+    }
+    .docs-prose pre {
+        @apply my-5 overflow-x-auto rounded-xl border border-surface-800 bg-surface-900 p-4 text-[13px] leading-6 text-surface-100 shadow-card dark:border-surface-700/70 dark:bg-surface-900/80;
+    }
+    .docs-prose pre code { @apply border-0 bg-transparent p-0 text-inherit; }
+
+    /* Kutipan = kotak info (mis. "> **Lokasi Menu:** …") */
+    .docs-prose blockquote {
+        @apply my-5 rounded-xl border border-primary-200/70 bg-primary-50/60 px-4 py-3 text-sm text-surface-700 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-surface-300;
+    }
+    .docs-prose blockquote p { @apply my-1; }
+    .docs-prose blockquote strong { @apply text-primary-700 dark:text-primary-300; }
+
+    .docs-table {
+        @apply my-6 overflow-x-auto rounded-xl border border-surface-200 shadow-card dark:border-surface-800;
+    }
+    .docs-table table { @apply w-full border-collapse text-left text-sm; }
+    .docs-table thead th {
+        @apply whitespace-nowrap border-b border-surface-200 bg-surface-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-surface-500 dark:border-surface-800 dark:bg-surface-800/60 dark:text-surface-400;
+    }
+    .docs-table tbody td { @apply border-b border-surface-100 px-4 py-2.5 align-top dark:border-surface-800/70; }
+    .docs-table tbody tr:last-child td { @apply border-b-0; }
+    .docs-table tbody tr:hover { @apply bg-surface-50/70 dark:bg-surface-800/30; }
+    .docs-table td code { @apply whitespace-nowrap; }
+
+    .docs-prose img { @apply my-6 rounded-xl border border-surface-200 dark:border-surface-800; }
+}

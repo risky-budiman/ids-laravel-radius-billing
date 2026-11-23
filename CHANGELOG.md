@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.7.0] - 2026-11-24
+
+### Fitur baru
+- **docs:** Redesign in-app documentation
+
 ## [v1.6.2] - 2026-11-24
 
 ### Perbaikan

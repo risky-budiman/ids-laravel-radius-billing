@@ -10,6 +10,8 @@ export default {
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
         './app/View/**/*.php',
+        // Kelas yang disisipkan saat merender Markdown dokumentasi (docs-anchor, docs-table)
+        './app/Http/Controllers/DocsController.php',
     ],
 
     theme: {

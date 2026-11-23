@@ -11,11 +11,22 @@ Aplikasi ini dibangun dengan tiga pilar utama:
 
 ## Struktur Panduan
 
-Dokumentasi ini disusun secara sistematis untuk membantu Anda menguasai sistem dengan cepat:
-- **Operasional**: Pelajari cara mengelola pelanggan, paket layanan, dan penagihan.
-* **Keuangan**: Panduan mendalam tentang akuntansi, pajak, dan laporan laba rugi.
-* **Teknis**: Konfigurasi jaringan, integrasi radius, dan inventaris barang.
-* **Administrasi**: Pengaturan hak akses pengguna dan profil perusahaan.
+Menu dokumentasi dikelompokkan sesuai alur kerja:
+
+| Kelompok | Isi |
+|---|---|
+| **Mulai** | Pendahuluan & Dashboard |
+| **Pelanggan & Layanan** | Pelanggan, paket broadband, penagihan & isolir, tiket |
+| **Keuangan** | Akuntansi (bagan akun, kas & bank, tutup buku) dan laporan |
+| **Operasional** | Jaringan (Radius, OLT, GenieACS), gudang & aset, pengguna & hak akses, pengaturan |
+| **Teknis & Server** | Troubleshooting, deploy & server, API aplikasi mobile |
+
+### Cara memakai dokumentasi
+
+- **Cari**: tekan `/` atau `Ctrl K` (Mac: `⌘ K`) dari halaman mana pun, ketik topik (mis. *isolir*, *GenieACS*, *tutup buku*). Hasil mencakup judul halaman dan subjudul; pilih dengan `↑ ↓` lalu `Enter`.
+- **Di halaman ini** (kanan, atau tombol lipat di layar kecil) menampilkan subjudul halaman dan menandai bagian yang sedang dibaca.
+- Arahkan kursor ke subjudul lalu klik **#** untuk mendapat tautan langsung ke bagian itu (berguna untuk dibagikan ke rekan).
+- Tombol **Sebelumnya / Berikutnya** di bawah halaman mengikuti urutan menu; ikon bulan/matahari mengganti tema terang/gelap.
 
 ## Navigasi Halaman (Pagination)
 
