@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.2] - 2026-11-24
+
+### Peningkatan
+- **deploy:** Document version numbering by commit type
+
 ## [v1.9.1] - 2026-11-24
 
 ### Peningkatan

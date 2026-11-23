@@ -85,3 +85,16 @@ Migrasi yang mengisi/mengubah data lama: template invoice bawaan yang belum diub
 
 - Halaman error 500: `storage/logs/laravel.log` atau `Pengaturan & Keamanan › Sistem & Log`.
 - Kembali ke versi sebelumnya: `git checkout <versi-lama>` lalu ulangi langkah 2 (migrasi baru tidak di-rollback otomatis — pulihkan dari backup bila perlu).
+
+## Penomoran Versi & Catatan Rilis
+
+Versi berbentuk **MAYOR.MINOR.PATCH** (mis. `1.9.0`) dan naik otomatis di setiap commit (hook git, pasang dengan `php artisan app:install-hooks` di mesin developer) sesuai jenis commit:
+
+| Pesan commit | Naik | Contoh |
+|---|---|---|
+| `feat: …` (fitur baru) | MINOR | 1.8.0 → 1.9.0 |
+| `fix:`, `docs:`, `style:`, `refactor:`, `test:`, lainnya | PATCH | 1.9.0 → 1.9.1 |
+| `feat!: …` / `BREAKING CHANGE:` di isi pesan | MAYOR | 1.9.1 → 2.0.0 |
+| tag `#major` / `#minor` / `#patch` di judul commit | sesuai tag | — |
+
+Sebelum v1.5.186 semua commit hanya menaikkan PATCH. **Catatan Rilis** disusun otomatis dari riwayat commit (`CHANGELOG.md`) dan disinkronkan ke halaman saat dibuka; tidak perlu diisi manual.
