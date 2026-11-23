@@ -132,7 +132,8 @@ class NocOltPortTest extends TestCase
         $this->assertSame('001001009801', $res->json('onus.0.customer.code'));
         $this->assertNull($res->json('onus.1.customer'));
         $this->assertSame('', $res->json('onus.0.description'), 'tanda "-" tidak ditampilkan sebagai deskripsi');
-        $this->assertTrue($res->json('capabilities.reboot'), 'ZTE: reboot lewat SNMP');
+        $this->assertFalse($res->json('capabilities.reboot'), 'ZTE: reboot SNMP mati sampai OID terverifikasi');
+        $this->assertStringContainsString('belum terverifikasi', $res->json('capabilities.reboot_hint'));
     }
 
     public function test_hsgq_descriptions_from_web_api_and_reboot_not_offered(): void
@@ -175,6 +176,7 @@ class NocOltPortTest extends TestCase
 
     public function test_zte_reboot_checks_serial_first_and_is_logged(): void
     {
+        config(['zte.reboot_enabled' => true]);   // alur cek SN tetap diuji untuk saat OID reboot terverifikasi
         $olt = $this->olt('OLT ZTE');
         $port = OltPonPort::create(['olt_id' => $olt->id, 'slot' => 1, 'pon_port' => 7, 'status' => 'active']);
         $gw = new class($olt) extends \App\Services\Network\OltGateway {

@@ -225,6 +225,11 @@ class SnmpService
         // ── METHOD 1: PHP Native SNMP Extension (v1/v2c/v3) ──
         $res = $this->nativeGet($target, '.' . $cleanOid, $timeoutMicro);
         if ($res !== null) {
+            // net-snmp menulis OID yang tidak ada sebagai teks, bukan error
+            if (preg_match('/^No Such (Instance|Object)|^No more variables/i', trim((string) $res))) {
+                return null;
+            }
+
             return trim((string) $res, "\" \r\n");
         }
 
@@ -243,7 +248,14 @@ class SnmpService
 
         // ── METHOD 3: FreeDSx Pure PHP Library ──
         try {
-            return $this->getFreeDsxClient()->getValue($cleanOid);
+            // getValue() FreeDSx mengembalikan "" untuk noSuchInstance/noSuchObject — dulu OID yang tidak ada
+            // terbaca sebagai nilai kosong (berbahaya untuk pengembalian nilai lama saat tulis)
+            $res = $this->getFreeDsxClient()->getOid($cleanOid);
+            if (! $res || $res->isNoSuchInstance() || $res->isNoSuchObject() || $res->isEndOfMibView() || $res->getValue() === null) {
+                return null;
+            }
+
+            return (string) $res->getValue();
         } catch (Exception $e) {
             Log::warning("SNMP GET Failed for {$target} (SNMP v{$this->version}) OID .{$cleanOid}: " . $e->getMessage());
             throw $e;
@@ -356,14 +368,105 @@ class SnmpService
             } catch (\Throwable $e) {}
         }
 
-        // 3. Try FreeDSx
+        // 3. Try FreeDSx (butuh objek Oid; dulu dipanggil dengan string & nilai mentah → TypeError)
         try {
-            $this->getFreeDsxClient()->set($cleanOid, $value);
+            $this->getFreeDsxClient()->set(is_int($value)
+                ? \FreeDSx\Snmp\Oid::fromInteger($cleanOid, $value)
+                : \FreeDSx\Snmp\Oid::fromString($cleanOid, (string) $value));
             return true;
         } catch (Exception $e) {
             Log::error("SNMP SET Error for {$this->host}: " . $e->getMessage());
             throw $e;
         }
+    }
+
+    /**
+     * SET beberapa nilai dalam SATU permintaan (atomik di agen SNMP: semua diterapkan atau tidak sama sekali) —
+     * dibutuhkan untuk membuat baris RowStatus. $varbinds = [[oid, tipe, nilai], …]; tipe: i (integer),
+     * u (unsigned), s (teks), x (biner, nilai = byte mentah), a (alamat IP).
+     *
+     * Berbeda dengan set(): hanya SATU cara kirim yang dipakai (ekstensi → CLI → FreeDSx, mana yang tersedia) dan
+     * tidak berpindah cara bila gagal, agar perintah tulis tidak terkirim dua kali. Gagal → RuntimeException
+     * berisi pesan dari OLT.
+     */
+    public function setMany(array $varbinds): void
+    {
+        if (! $varbinds) {
+            return;
+        }
+        foreach ($varbinds as [$oid, $type]) {
+            if (! in_array($type, ['i', 'u', 's', 'x', 'a'], true)) {
+                throw new \InvalidArgumentException("Tipe SNMP tidak dikenal: {$type} ({$oid})");
+            }
+        }
+        $target = $this->getTargetAddress();
+        $oids = array_map(fn ($v) => '.' . ltrim($v[0], '.'), $varbinds);
+        $types = array_column($varbinds, 1);
+        $plain = array_map(fn ($v) => $v[1] === 'x' ? strtoupper(bin2hex((string) $v[2])) : (string) $v[2], $varbinds);
+
+        if (extension_loaded('snmp')) {
+            error_clear_last();
+            $micro = $this->timeout * 1000000;
+            $ok = match ($this->version) {
+                1 => @snmpset($target, $this->community, $oids, $types, $plain, $micro, 1),
+                3 => @snmp3_set($target, $this->v3['user'], $this->v3['level'], $this->v3['auth_protocol'], $this->v3['auth_password'],
+                    $this->v3['priv_protocol'], $this->v3['priv_password'], $oids, $types, $plain, $micro, 1),
+                default => @snmp2_set($target, $this->community, $oids, $types, $plain, $micro, 1),
+            };
+            if (! $ok) {
+                throw new \RuntimeException('OLT menolak SET: ' . (error_get_last()['message'] ?? 'tanpa keterangan'));
+            }
+
+            return;
+        }
+
+        if (strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN') {
+            $args = '';
+            foreach ($oids as $i => $oid) {
+                $args .= ' ' . escapeshellarg($oid) . ' ' . $types[$i] . ' ' . escapeshellarg($plain[$i]);
+            }
+            $output = (string) shell_exec('snmpset -On ' . $this->cliAuthArgs() . " -t {$this->timeout} -r 1 " . escapeshellarg($target) . $args . ' 2>&1');
+            if (preg_match('/error|reason|timeout|no response/i', $output) || trim($output) === '') {
+                throw new \RuntimeException('OLT menolak SET: ' . trim($output));
+            }
+
+            return;
+        }
+
+        $list = [];
+        foreach ($varbinds as [$oid, $type, $value]) {
+            $oid = ltrim($oid, '.');
+            $list[] = match ($type) {
+                'i' => \FreeDSx\Snmp\Oid::fromInteger($oid, (int) $value),
+                'u' => \FreeDSx\Snmp\Oid::fromUnsignedInt($oid, (int) $value),
+                'a' => \FreeDSx\Snmp\Oid::fromIpAddress($oid, (string) $value),
+                default => \FreeDSx\Snmp\Oid::fromString($oid, (string) $value),
+            };
+        }
+        try {
+            $pdu = $this->getFreeDsxClient()->set(...$list)->getResponse();
+        } catch (\FreeDSx\Snmp\Exception\SnmpRequestException $e) {
+            // OLT menjawab dengan error-status (CommitFailed, WrongValue, NoAccess, …)
+            throw new \RuntimeException('OLT menolak SET: ' . $e->getMessage(), 0, $e);
+        } catch (\Throwable $e) {
+            // Community tulis salah: OLT diam saja → timeout
+            throw new \RuntimeException('SET tidak dijawab OLT (periksa community tulis / user SNMPv3 & ACL): ' . $e->getMessage(), 0, $e);
+        }
+        // FreeDSx tidak melempar exception untuk error-status; dulu penolakan OLT dianggap berhasil
+        if ($pdu->getErrorStatus() !== 0) {
+            $i = $pdu->getErrorIndex();
+            throw new \RuntimeException(sprintf('OLT menolak SET: %s%s', self::errorStatusName($pdu->getErrorStatus()),
+                $i > 0 && isset($oids[$i - 1]) ? " pada {$oids[$i - 1]}" : ''));
+        }
+    }
+
+    /** Nama error-status SNMP (RFC 3416). */
+    public static function errorStatusName(int $code): string
+    {
+        return [1 => 'tooBig', 2 => 'noSuchName', 3 => 'badValue', 4 => 'readOnly', 5 => 'genErr', 6 => 'noAccess', 7 => 'wrongType',
+            8 => 'wrongLength', 9 => 'wrongEncoding', 10 => 'wrongValue', 11 => 'noCreation', 12 => 'inconsistentValue',
+            13 => 'resourceUnavailable', 14 => 'commitFailed', 15 => 'undoFailed', 16 => 'authorizationError', 17 => 'notWritable',
+            18 => 'inconsistentName'][$code] ?? "error {$code}";
     }
 
     /**
@@ -479,7 +582,9 @@ class SnmpService
             if (! preg_match('/^(\.\d+)+$/', $key)) {
                 return null;
             }
-            $out[$key] = trim((string) $v, "\" \r\n");
+            // Nilai biner (SN ONU ZTE 8 byte, MAC) dibiarkan utuh: trim dulu bisa memotong byte 0x20/0x22/0x0A
+            $v = (string) $v;
+            $out[$key] = preg_match('/[^\x20-\x7E]/', $v) ? $v : trim($v, "\" \r\n");
         }
 
         return $out;

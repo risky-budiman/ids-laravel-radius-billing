@@ -110,6 +110,10 @@ class NocService
             if (! $c) {
                 $name = strtolower(trim((string) ($row['name'] ?? '')));
                 $c = $name !== '' ? ($byLogin[$name] ?? null) : null;
+                // OLT ZTE sering diberi nama "KODE Nama Pelanggan" (mis. "3G0113TU Rubinab"): cocokkan kata pertama
+                if (! $c && preg_match('/^(\S{4,})\s+\S/', $name, $m)) {
+                    $c = $byLogin[$m[1]] ?? null;
+                }
                 $via = 'name';
             }
             if ($c && ! isset($used[$c->id]) && isset($row['index'])) {

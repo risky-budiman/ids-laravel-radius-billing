@@ -27,6 +27,104 @@ Sistem mendukung integrasi ke OLT ZTE (C300, C320, C600) dan HSGQ. Akses ke OLT 
 - **Data Pelanggan (ONU)**: Menampilkan Serial Number, Nama, Status Online/Offline, dan Daya Optik (Rx Power dalam satuan dBm) secara langsung via SNMP walk.
 - **Auto-Scan Modem Baru (Discovery)**: Memindai modem/ONU baru yang belum terkonfigurasi.
 
+### OLT ZTE (C300 / C320)
+
+Data ONU dibaca dari tabel SNMP ZTE `zxAnGponOnuCfgTable` (berindeks *ifIndex.onuId*, mis. `gpon-olt_1/1/1` = 268501248). Tabel SN seluruh OLT dibaca sekali (cepat). Kolom lain dibaca **per port**, hanya sub-tabel `<OID>.<ifIndex>` port itu. Di C320 asli dengan 789 ONU, satu port berisi 118 ONU terbaca ±6 detik; dulu ±30–50 detik karena tiap port membaca seluruh OLT.
+
+ONU yang dinamai `KODE Nama` (mis. `3G0113TU Rubinab`) dicocokkan ke pelanggan lewat kata pertamanya: kode pelanggan atau username tanpa @domain.
+
+| Data | Sumber SNMP | Keterangan |
+|---|---|---|
+| SN | `.3902.1012.3.28.1.1.5` | 8 byte (vendor + 4 byte heksa), mis. `ZTEGC0A10001` |
+| Nama / deskripsi / tipe | `.28.1.1.2` / `.28.1.1.3` / `.28.1.1.1` | Nama ONU dipakai untuk mencocokkan pelanggan (username) |
+| Status | `.28.2.1.4` | Kode beda per firmware, dideteksi otomatis dari data (kode terbanyak pada ONU yang punya Rx = working). C320 V2.x: 3 working, 1 LOS, 4 dying gasp, 6 offline. Firmware lama: 4 working, 2 LOS, 5 dying gasp, 7 offline |
+| Rx ONU | `.50.12.1.1.10` | dBm = nilai × 0,002 − 30 (4316 → −21,37 dBm); 65535 = tidak terbaca |
+| Jarak | `.11.4.1.2` | meter |
+| ONU belum terdaftar | `.13.3.1.2` | SN yang sudah terdaftar di OLT tidak pernah ikut |
+| Reboot ONU | SET `.50.11.3.1.1.<ifIndex>.<onuId>` = 1 | butuh *write community*; SN di posisi itu dicocokkan dulu |
+
+#### Profil & konfigurasi ZTE
+
+> **Lokasi:** `Data OLT › Kelola (OLT ZTE) › Profil & konfigurasi`
+
+Halaman ini membaca langsung dari OLT lewat SNMP (disimpan 10 menit; **Baca ulang dari OLT** memperbarui):
+
+| Tab | Isi |
+|---|---|
+| T-CONT | nama profil, tipe DBA (1–5), bandwidth fixed / assured / maksimum |
+| Traffic (GEM) | nama profil, CIR & PIR |
+| Tipe ONU | nama tipe (`ALL`, `ZTE-F401`, …) dan keterangan port |
+| VLAN | VLAN ID & nama |
+| Profil VLAN | nama profil, VLAN, prioritas |
+
+Di halaman port, panel **Detail** ONU ZTE menampilkan **Konfigurasi ONU**: T-CONT (+ profil), GEM port (T-CONT, gemport, traffic naik/turun), WAN & VLAN per port. **Baca IP ONU** membaca IP, mask, gateway & MAC yang dipakai ONU (±15 detik, karena OLT menanyakannya langsung ke ONU).
+
+#### Menulis konfigurasi ZTE (bertahap)
+
+Form untuk daftar ONU, profil, tipe ONU, T-CONT, GEM port, VLAN dan WAN PPPoE dibangun bertahap. Setiap langkah diuji dulu di **ONU uji**. Dasar penulisannya sudah aktif (v1.5.186) dengan pengaman berlapis:
+
+| Pengaman | Keterangan |
+|---|---|
+| Saklar utama | `ZTE_WRITE_ENABLED` di `.env`; bawaan `false` = tidak ada tulis sama sekali |
+| Mode uji | `ZTE_WRITE_TEST_ONLY=true` (bawaan). Tulis per ONU hanya ke posisi di `ZTE_WRITE_TEST_ONUS` (format `<id OLT>:<posisi>`, mis. `6:1/1/7:99`). Profil global hanya untuk nama berawalan `UJI-` |
+| Cek SN | Sebelum tulis ke ONU, SN di posisi itu harus sama dengan SN yang dimaksud |
+| Satu SET | Semua nilai satu langkah dikirim dalam satu permintaan SNMP: diterapkan semua atau tidak sama sekali |
+| Baca ulang | Setiap nilai dibaca ulang. Bila tidak cocok, nilai lama dikembalikan |
+| Log | `zte_write` / `zte_write_failed` di Log Aktivitas, berisi OID, nilai lama & baru |
+
+**Profil dari aplikasi** (administrator, halaman *Profil & konfigurasi*):
+
+| Profil | Tambah | Ubah | Hapus | Catatan |
+|---|---|---|---|---|
+| T-CONT | ✔ nama, tipe DBA 1–5, fixed/assured/maks. | ✔ tipe & bandwidth | ✔ | nomor kosong terkecil dipakai; nama tidak bisa diganti |
+| Traffic (GEM) | — | ✔ CIR/PIR | ✔ | firmware C320 V2.1 memotong nama profil traffic yang ditulis lewat SNMP jadi 2 huruf, jadi profil baru dibuat lewat CLI |
+| Profil VLAN | ✔ nama, VLAN, prioritas | ✔ | ✔ | |
+
+Profil yang masih dipakai T-CONT/GEM ONU tidak bisa dihapus. Isian dicek dulu sebelum dikirim, misalnya tipe 3 butuh assured dan maksimum yang lebih besar dari assured. Di mode uji hanya profil berawalan `UJI-` yang bisa ditulis; profil lain tampil "hanya baca".
+
+**T-CONT & GEM per ONU** (administrator; panel *Detail* ONU di halaman port → *Konfigurasi ONU*):
+
+- ubah profil T-CONT; ubah traffic GEM naik/turun;
+- **Tambah layanan**: T-CONT baru + GEM di atasnya (nomor kosong terkecil; alloc-id & gemport diisi OLT). Bila GEM gagal, T-CONT yang baru dibuat dihapus lagi;
+- **Hapus** GEM (T-CONT-nya ikut dihapus bila tidak dipakai GEM lain). Layanan di GEM itu terputus.
+
+Setiap aksi didahului cek SN di posisi itu. Diuji di ONU uji 1/1/7:99: ubah profil T-CONT & traffic GEM, lalu tambah dan hapus T-CONT 4 + GEM 4. ONU tetap online, dan potret sesudahnya sama dengan potret awal.
+
+**Service-port OLT (vport → VLAN)** (administrator; panel *Detail* ONU → *Service-port OLT*):
+
+- **Tambah** service-port di vport ONU (nama + VLAN), **Ganti VLAN**, **Hapus**;
+- service-port aktif tidak bisa diubah langsung oleh OLT. *Ganti VLAN* menghapus lalu membuat ulang (nama & nomor sama), sehingga layanannya putus beberapa detik. Bila gagal dibuat ulang, service-port lama dipulihkan;
+- VLAN harus **sudah ada** di OLT (tab VLAN). Saat uji, menulis VLAN baru membuat OLT membuat VLAN itu sendiri (VLAN 999), padahal tabel VLAN tidak bisa dihapus lewat SNMP;
+- user-VLAN = VLAN OLT, seperti pada semua 2.367 service-port yang ada. Penomoran vport baru terverifikasi untuk slot 1.
+
+Panel juga menampilkan **layanan di ONU** (`service … gemport … vlan`) dan **PPPoE di ONU** (username) bila ONU memakainya. Menulis PPPoE ke ONU belum tersedia: ONU uji (Huawei) memakai PPPoE dari router/ACS sehingga tabel PPPoE OLT-nya kosong dan tidak bisa diuji.
+
+**Penyebab putus ONU (ZTE):** halaman port menampilkan penyebab putus terakhir dari OLT (`.28.2.1.7`): 9 = dying gasp (listrik ONU mati), 2 = LOS, 3 = LOSi. Kode lain tampil sebagai "kode N". Waktu putus memakai jam OLT. Bila jam OLT belum diatur (tahun < 2015), waktu ditandai "jam OLT belum diatur"; atur jam/NTP di OLT agar waktunya benar.
+
+**Reboot ONU ZTE:** belum tersedia. Kedua objek reboot di MIB ZTE C320 sudah diuji di ONU uji, dan status ONU dipantau 3 menit:
+
+| Objek MIB | OID | Jawaban OLT | Hasil |
+|---|---|---|---|
+| `zxGponONTReboot` | `.1012.3.50.11.3.1.1` | genErr | ONU tidak reboot |
+| `zxGponOntReboot` | `.1012.3.21.3.1.1` | noAccess | ONU tidak reboot |
+
+`noAccess` biasanya berarti view/ACL SNMP untuk community tulis di OLT tidak mencakup tabel itu. Periksa konfigurasi `snmp-server` (view & community) di OLT. Dulu tombol reboot melapor berhasil padahal tidak terjadi apa-apa. Sekarang tombol itu nonaktif dengan alasan, dan bila dicoba pesan OLT ditampilkan. `ZTE_REBOOT_ENABLED=true` baru diaktifkan setelah reboot terbukti di ONU uji.
+
+Arti kode status (`zxGponOntPhaseState`) sudah dicocokkan dengan MIB ZTE (zxGponService): 0 logging, 1 LOS, 2 syncMib, 3 working, 4 dying gasp, 5 auth failed, 6 offline.
+
+Perintah administrator:
+
+- `php artisan olt:zte-write-test "<OLT>" <posisi> --sn=<SN>`: uji tulis aman. Deskripsi ONU uji diubah lalu dikembalikan. Tanpa `--apply` hanya simulasi.
+- `php artisan olt:zte-snapshot "<OLT>" <posisi> --label=<nama> [--diff=<nama lain>]`: potret **hanya baca** semua tabel konfigurasi satu ONU (±840 nilai, ±1 menit). `--diff` menunjukkan nilai yang berubah, untuk memastikan satu langkah tulis tidak mengubah hal lain.
+
+Diuji di OLT ZTE YABE (C320 V2.1.0), ONU uji 1/1/7:99: tulis + baca ulang + pengembalian berhasil, potret sesudah = potret awal (0 perbedaan), ONU tetap online.
+
+Deteksi port PON hanya mengambil antarmuka `gpon-olt_s/s/p` / `gpon_s/s/p`; port uplink (`gei_…`, `xgei_…`) dan antarmuka ONU (`gpon-onu_…:n`) tidak ikut.
+
+> Sebelum v1.5.186 jalur ZTE salah membaca beberapa kolom: sinyal Rx selalu kosong (indeks `.1` di belakang tidak dikenali dan skala salah), nama ONU diambil dari deskripsi, ONU **terdaftar** tampil sebagai "belum terdaftar", SN dari `snmpwalk` berisi spasi, dan reboot dikirim ke kolom tipe ONU.
+
+**Uji lokal tanpa OLT asli:** jalankan `php artisan olt:simulate-zte` (OLT ZTE C320 tiruan, SNMP v2c di `127.0.0.1:1161`, community `public` / tulis `private`). Tambah OLT dengan IP `127.0.0.1`, port SNMP `1161`, tipe *ZTE ZXA10 C320*, lalu **Deteksi ulang port**. Simulator berisi 16 port (port 1 & 2 berisi 6 ONU: online, LOS, dying gasp, offline; nama ONU = username pelanggan di database), satu ONU belum terdaftar, dan mencatat perintah reboot di layar.
+
 ### Halaman daftar OLT
 
 > **Lokasi Menu:** `Operasional Jaringan > Data OLT`

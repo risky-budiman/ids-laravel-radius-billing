@@ -173,20 +173,9 @@ class OltGateway
         }
 
         // 1. Scan registered ONUs to identify active slots and ports
-        foreach (ZteOids::ONU_SN_TABLES as $tableOid) {
-            $sns = $this->snmp()->walkSafe($tableOid);
-            if (!empty($sns)) {
-                foreach ($sns as $oid => $rawSn) {
-                    $decoded = ZteOids::parseOidIndex($oid);
-                    if ($decoded && $decoded['slot'] > 0 && $decoded['port'] > 0) {
-                        $s = $decoded['shelf'] ?: 1;
-                        $sl = $decoded['slot'];
-                        $p = $decoded['port'];
-                        $key = "{$s}/{$sl}/{$p}";
-                        $activePortKeys[$key] = true;
-                    }
-                }
-                break;
+        foreach ($this->zteSerials() ?? [] as $row) {
+            if ($row['slot'] > 0 && $row['port'] > 0) {
+                $activePortKeys["{$row['shelf']}/{$row['slot']}/{$row['port']}"] = true;
             }
         }
 
@@ -206,27 +195,26 @@ class OltGateway
             if (!empty($ifStatus)) break;
         }
 
+        $statusByIndex = [];
+        foreach ($ifStatus as $sOid => $sVal) {
+            $statusByIndex[substr((string) $sOid, strrpos((string) $sOid, '.') + 1)] = (int) $sVal;
+        }
+
         // 3. Parse discovered interfaces
         foreach ($ifNames as $oid => $desc) {
-            $descStr = (string)$desc;
+            $descStr = trim((string) $desc);
 
-            // Matches: gpon-olt_1/1/1, gpon_1/1/1, GPON 1/1/1, 1/1/1, etc.
-            if (preg_match('/(?:gpon[-_]olt_|gpon[_\s]|olt[_\s]|)(\d+)[\/\._](\d+)[\/\._](\d+)/i', $descStr, $matches)) {
+            // Hanya port PON OLT: gpon-olt_1/1/1, gpon_1/1/1, GPON 1/1/1, xgpon-olt_1/1/1. Dulu pola apa pun
+            // "a/b/c" ikut terhitung, sehingga port uplink (gei_1/4/1, xgei_1/3/1) muncul sebagai port PON;
+            // antarmuka ONU (gpon-onu_1/1/1:5) tidak cocok karena pola harus berakhir di nomor port.
+            if (preg_match('/^(?:x?gpon|xgs?pon)(?:[-_]olt)?[_\s-]?(\d+)\/(\d+)\/(\d+)$/i', $descStr, $matches)) {
                 $shelf = (int)$matches[1] ?: 1;
                 $slot = (int)$matches[2];
                 $portNum = (int)$matches[3];
 
                 if ($slot > 0 && $portNum > 0 && $portNum <= 64) {
-                    $parts = explode('.', ltrim($oid, '.'));
-                    $index = end($parts);
-
-                    $statusValue = 2; // Default inactive
-                    foreach ($ifStatus as $sOid => $sVal) {
-                        if (str_ends_with($sOid, ".{$index}")) {
-                            $statusValue = (int)$sVal;
-                            break;
-                        }
-                    }
+                    $index = substr((string) $oid, strrpos((string) $oid, '.') + 1);
+                    $statusValue = $statusByIndex[$index] ?? 2; // Default inactive
 
                     $key = "{$shelf}/{$slot}/{$portNum}";
                     $isActive = ($statusValue == 1) || isset($activePortKeys[$key]);
@@ -238,6 +226,16 @@ class OltGateway
                         'status'      => $isActive ? 'active' : 'inactive',
                         'description' => "GPON Port {$shelf}/{$slot}/{$portNum}",
                     ];
+                }
+            }
+        }
+
+        // Port yang punya ONU terdaftar tapi tidak muncul di tabel antarmuka tetap ditampilkan
+        if (! empty($portsMap)) {
+            foreach (array_keys($activePortKeys) as $key) {
+                if (! isset($portsMap[$key])) {
+                    [$s, $sl, $p] = array_map('intval', explode('/', $key));
+                    $portsMap[$key] = ['shelf' => $s, 'slot' => $sl, 'port' => $p, 'status' => 'active', 'description' => "GPON Port {$key}"];
                 }
             }
         }
@@ -380,17 +378,8 @@ class OltGateway
         $shelf = $shelf ?: 1;
         Log::info("SNMP: Fetching ONUs on port {$shelf}/{$slot}/{$port} for OLT: {$this->olt->name}");
 
-        // 1. Walk ONU Serial Numbers with multi-table fallback
-        $allSns = [];
-        foreach (ZteOids::ONU_SN_TABLES as $tableOid) {
-            $allSns = $this->snmp()->walkSafe($tableOid);
-            if (!empty($allSns)) {
-                Log::debug("SNMP: ONU SN walk succeeded on table {$tableOid} (" . count($allSns) . " items)");
-                break;
-            }
-        }
-
-        if (empty($allSns)) {
+        $serials = $this->zteSerials();
+        if ($serials === null) {
             // Bedakan "OLT tidak menjawab" dari "memang tidak ada ONU": dulu keduanya [] sehingga
             // kegagalan SNMP tampil (dan di-cache) sebagai port kosong.
             if ($this->snmp()->getSafe('1.3.6.1.2.1.1.3.0') === null) {
@@ -400,114 +389,145 @@ class OltGateway
             return [];
         }
 
-        // 2. Walk ONU Status with multi-table fallback
-        $allStatus = [];
-        foreach (ZteOids::ONU_STATUS_TABLES as $tableOid) {
-            $allStatus = $this->snmp()->walkSafe($tableOid);
-            if (!empty($allStatus)) break;
+        $rows = array_filter($serials, fn ($r) => $r['slot'] == $slot && $r['port'] == $port && ($r['shelf'] == $shelf || $shelf <= 1));
+        if (! $rows) {
+            return [];
         }
+        $tables = $this->ztePortTables((int) reset($rows)['port_index']);
 
-        // 3. Walk ONU Names with multi-table fallback
-        $allNames = [];
-        foreach (ZteOids::ONU_NAME_TABLES as $tableOid) {
-            $allNames = $this->snmp()->walkSafe($tableOid);
-            if (!empty($allNames)) break;
-        }
+        // Skema kode fase ditentukan dari data (ONU ber-Rx = working) dan diingat untuk port berikutnya
+        $hasRx = array_map(fn ($v) => ZteOids::rxToDbm($v, $tables['rx_scale']) !== null, $tables['rx']);
+        $this->phaseScheme ??= ZteOids::detectPhaseScheme($tables['status'], $hasRx);
+        $scheme = $this->phaseScheme ?? 'v2';
 
-        // 4. Walk ONU Types
-        $allTypes = [];
-        foreach (ZteOids::ONU_TYPE_TABLES as $tableOid) {
-            $allTypes = $this->snmp()->walkSafe($tableOid);
-            if (!empty($allTypes)) break;
-        }
-
-        // 5. Walk RX Optical Power with multi-table fallback
-        $allSignals = [];
-        foreach (ZteOids::RX_POWER_TABLES as $tableOid) {
-            $allSignals = $this->snmp()->walkSafe($tableOid);
-            if (!empty($allSignals)) break;
-        }
-
-        // 6. Filter & decode ONUs for this specific port
         $onus = [];
-        foreach ($allSns as $oid => $rawSn) {
-            $decoded = ZteOids::parseOidIndex($oid);
-            if (!$decoded) continue;
+        foreach ($rows as $key => $row) {
+            $onuId = $row['onu_id'];
 
-            // Check if matches requested shelf, slot, port
-            if ($decoded['slot'] != $slot || $decoded['port'] != $port) {
-                continue;
-            }
-            if ($decoded['shelf'] != $shelf && $shelf > 1) {
-                continue;
-            }
-
-            $onuId = $decoded['onu_id'];
-            $sn = ZteOids::parseSn($rawSn);
-
-            // Find Status
-            $statusStr = 'online';
-            foreach ($allStatus as $sOid => $sVal) {
-                $sDecoded = ZteOids::parseOidIndex($sOid);
-                if ($sDecoded && $sDecoded['slot'] == $slot && $sDecoded['port'] == $port && $sDecoded['onu_id'] == $onuId) {
-                    $statusStr = ZteOids::parseOnuStatus($sVal);
-                    break;
-                }
-            }
-
-            // Find Name
-            $name = "ONU {$onuId}";
-            foreach ($allNames as $nOid => $nVal) {
-                $nDecoded = ZteOids::parseOidIndex($nOid);
-                if ($nDecoded && $nDecoded['slot'] == $slot && $nDecoded['port'] == $port && $nDecoded['onu_id'] == $onuId) {
-                    $cleanedName = trim((string)$nVal, "\"'\0\t\n\r ");
-                    if (!empty($cleanedName) && $cleanedName !== 'N/A') {
-                        $name = $cleanedName;
-                    }
-                    break;
-                }
-            }
-
-            // Find Type
-            $type = 'ZTE-ONU';
-            foreach ($allTypes as $tOid => $tVal) {
-                $tDecoded = ZteOids::parseOidIndex($tOid);
-                if ($tDecoded && $tDecoded['slot'] == $slot && $tDecoded['port'] == $port && $tDecoded['onu_id'] == $onuId) {
-                    $cleanedType = trim((string)$tVal, "\"'\0\t\n\r ");
-                    if (!empty($cleanedType) && $cleanedType !== 'N/A') {
-                        $type = $cleanedType;
-                    }
-                    break;
-                }
-            }
-
-            // Find Signal
-            $signal = 'N/A';
-            foreach ($allSignals as $pOid => $pVal) {
-                $pDecoded = ZteOids::parseOidIndex($pOid);
-                if ($pDecoded && $pDecoded['slot'] == $slot && $pDecoded['port'] == $port && $pDecoded['onu_id'] == $onuId) {
-                    $dbm = ZteOids::parseSignalToDbm($pVal);
-                    if ($dbm !== null) {
-                        $signal = $dbm;
-                    }
-                    break;
-                }
-            }
+            // Tabel status terbaca tapi ONU tidak ada di dalamnya = offline; tabel tidak terbaca = tidak diketahui
+            $status = isset($tables['status'][$key]) ? ZteOids::parsePhase($tables['status'][$key], $scheme)
+                : ($tables['status'] ? 'offline' : 'unknown');
+            $dbm = isset($tables['rx'][$key]) ? ZteOids::rxToDbm($tables['rx'][$key], $tables['rx_scale']) : null;
+            $text = fn (string $t) => ($v = trim((string) ($tables[$t][$key] ?? ''), "\"'\0\t\n\r ")) !== '' && $v !== 'N/A' ? $v : null;
+            $distance = $tables['distance'][$key] ?? null;
+            $cause = ZteOids::downCause($tables['down_cause'][$key] ?? null);
+            $rawDown = trim((string) ($tables['last_down'][$key] ?? ''));
 
             $onus[] = [
-                'index'   => "{$shelf}.{$slot}.{$port}.{$onuId}",
-                'onu_id'  => $onuId,
-                'sn'      => $sn,
-                'name'    => $name,
-                'type'    => $type,
-                'status'  => $statusStr,
-                'reason'  => $statusStr,
-                'signal'  => ($statusStr === 'online' || $statusStr === 'working') ? $signal : 'LOST',
+                'index'       => "{$row['shelf']}.{$slot}.{$port}.{$onuId}",
+                'onu_id'      => $onuId,
+                'sn'          => $row['sn'],
+                'name'        => $text('name') ?? "ONU {$onuId}",
+                'description' => $text('desc') ?? '-',
+                'type'        => $text('type') ?? 'ZTE-ONU',
+                'status'      => $status,
+                // Offline: penyebab putus terakhir dari OLT lebih spesifik dari status (mis. "Dying gasp")
+                'reason'      => $status !== 'online' && $cause ? $cause : ZteOids::statusReason($status),
+                'signal'      => $status === 'online' ? ($dbm ?? 'N/A') : 'LOST',
+                'distance'    => is_numeric($distance) && (int) $distance > 0 ? (int) $distance : null,
+                'reg_time'    => ZteOids::oltTime($tables['last_up'][$key] ?? null),
+                'last_down_reason' => $cause,
+                'last_down_time' => $cause ? (ZteOids::oltTime($rawDown) ?? ($rawDown !== '' ? "{$rawDown} (jam OLT belum diatur)" : null)) : null,
             ];
         }
+        usort($onus, fn ($a, $b) => $a['onu_id'] <=> $b['onu_id']);
 
         Log::info("SNMP: Port {$shelf}/{$slot}/{$port} returned " . count($onus) . " ONUs.");
         return $onus;
+    }
+
+    /** Tabel SN ONU ZTE seluruh OLT yang sudah dibaca dalam instance ini. */
+    protected ?array $zteSerials = null;
+
+    /** Skema kode fase ONU yang terdeteksi ('v1' / 'v2'), lihat ZteOids::parsePhase. */
+    protected ?string $phaseScheme = null;
+
+    /**
+     * SN semua ONU ZTE, dipetakan per posisi "shelf/slot/port/onu" (walk tabel SN cepat: 789 ONU ±0,4 detik).
+     *
+     * @return array<string, array{shelf:int, slot:int, port:int, onu_id:int, port_index:int, sn:string}>|null
+     *         null = tabel SN tidak terbaca / kosong
+     */
+    protected function zteSerials(): ?array
+    {
+        if ($this->zteSerials !== null) {
+            return $this->zteSerials;
+        }
+
+        $sn = [];
+        foreach (ZteOids::ONU_SN_TABLES as $tableOid) {
+            foreach ($this->snmp()->walkSafe($tableOid) as $oid => $raw) {
+                $d = ZteOids::parseOidIndex((string) $oid);
+                if ($d) {
+                    $sn[ZteOids::positionKey($d)] = $d + ['sn' => strtoupper(trim(ZteOids::parseSn($raw)))];
+                }
+            }
+            if ($sn) {
+                Log::debug("SNMP: ONU SN walk succeeded on table {$tableOid} (" . count($sn) . " items)");
+                break;
+            }
+        }
+        return $sn ? $this->zteSerials = $sn : null;
+    }
+
+    /** @var array<int, array> tabel per port (kunci ifIndex) yang sudah dibaca */
+    protected array $ztePortTables = [];
+
+    /**
+     * Kolom ONU satu port PON: walk sub-pohon OID.<ifIndex> saja. Dulu tiap halaman port membaca tabel SELURUH
+     * OLT (tabel Rx 789 ONU saja ±22 detik di C320 asli; per port ±4,5 detik). Bila sub-pohon kosong (firmware
+     * dengan indeks lain), tabel penuh dibaca sekali dan dipakai bersama.
+     *
+     * @return array{status: array, name: array, desc: array, type: array, rx: array, rx_scale: string, distance: array}
+     */
+    protected function ztePortTables(int $ifIndex): array
+    {
+        if (isset($this->ztePortTables[$ifIndex])) {
+            return $this->ztePortTables[$ifIndex];
+        }
+
+        $byPosition = function (array $tables) use ($ifIndex, &$usedTable): array {
+            foreach ($tables as $tableOid) {
+                foreach (["{$tableOid}.{$ifIndex}", $tableOid] as $walkOid) {
+                    $map = [];
+                    foreach ($walkOid === $tableOid ? $this->fullTable($tableOid) : $this->snmp()->walkSafe($walkOid) as $oid => $val) {
+                        if ($d = ZteOids::parseOidIndex((string) $oid)) {
+                            $map[ZteOids::positionKey($d)] ??= $val;   // sub-indeks .1 (ANI) diambil yang pertama
+                        }
+                    }
+                    if ($map) {
+                        $usedTable = $tableOid;
+
+                        return $map;
+                    }
+                }
+            }
+            $usedTable = null;
+
+            return [];
+        };
+
+        $status = $byPosition(ZteOids::ONU_STATUS_TABLES);
+        $name = $byPosition(ZteOids::ONU_NAME_TABLES);
+        $desc = $byPosition(ZteOids::ONU_DESC_TABLES);
+        $type = $byPosition(ZteOids::ONU_TYPE_TABLES);
+        $rx = $byPosition(array_keys(ZteOids::RX_POWER_TABLES));
+        $rxScale = $usedTable ? ZteOids::RX_POWER_TABLES[$usedTable] : 'auto';
+        $distance = $byPosition(ZteOids::ONU_DISTANCE_TABLES);
+        $down_cause = $byPosition([ZteOids::ONU_LAST_DOWN_CAUSE]);
+        $last_down = $byPosition([ZteOids::ONU_LAST_DOWN]);
+        $last_up = $byPosition([ZteOids::ONU_LAST_UP]);
+
+        return $this->ztePortTables[$ifIndex] = compact('status', 'name', 'desc', 'type', 'rx', 'distance', 'down_cause', 'last_down', 'last_up')
+            + ['rx_scale' => $rxScale];
+    }
+
+    /** @var array<string, array> tabel penuh (cadangan) yang sudah dibaca */
+    protected array $zteFullTables = [];
+
+    protected function fullTable(string $tableOid): array
+    {
+        return $this->zteFullTables[$tableOid] ??= $this->snmp()->walkSafe($tableOid);
     }
 
     // ═════════════════════════════════════════════════════
@@ -516,6 +536,7 @@ class OltGateway
 
     /**
      * Scan for unconfigured (unregistered) ONUs on the OLT.
+     * SN yang sudah terdaftar di OLT tidak pernah ikut (pengaman bila firmware memakai tabel lain).
      */
     public function scanUnconfiguredOnus(): array
     {
@@ -528,35 +549,31 @@ class OltGateway
                 break;
             }
         }
+        if (! $results) {
+            return [];
+        }
+        $registered = array_flip(array_column($this->zteSerials() ?? [], 'sn'));
 
         $onus = [];
         foreach ($results as $oid => $sn) {
-            $decoded = ZteOids::parseOidIndex($oid);
-            $unconfigId = 1;
-            if ($decoded) {
-                $shelf = $decoded['shelf'] ?: 1;
-                $slot = $decoded['slot'] ?: 1;
-                $port = $decoded['port'] ?: 1;
-                $unconfigId = $decoded['onu_id'] ?: 1;
-            } else {
-                $parts = explode('.', ltrim($oid, '.'));
-                $unconfigId = array_pop($parts) ?: 1;
-                $index = (int)(array_pop($parts) ?: 0);
-
-                $shelf = ($index >> 24) & 0xFF;
-                $slot = ($index >> 16) & 0xFF;
-                $port = ($index >> 8) & 0xFF;
+            $parts = explode('.', ltrim((string) $oid, '.'));
+            $unconfigId = (int) end($parts) ?: 1;
+            $pos = ['shelf' => 1, 'slot' => 1, 'port' => 1];
+            foreach (array_slice($parts, -3) as $p) {
+                if ((int) $p >= 65536) {
+                    $pos = ZteOids::decodeIfIndex((int) $p);
+                }
             }
 
-            $parsedSn = ZteOids::parseSn($sn);
-            if (empty($parsedSn) || strlen($parsedSn) < 6) continue;
+            $parsedSn = strtoupper(trim(ZteOids::parseSn($sn)));
+            if (strlen($parsedSn) < 6 || isset($registered[$parsedSn])) continue;
 
             $onus[] = [
                 'sn'         => $parsedSn,
-                'shelf'      => $shelf ?: 1,
-                'slot'       => $slot ?: 1,
-                'port'       => $port ?: 1,
-                'full_index' => "." . ($shelf ?: 1) . ".{$slot}.{$port}.{$unconfigId}",
+                'shelf'      => $pos['shelf'],
+                'slot'       => $pos['slot'],
+                'port'       => $pos['port'],
+                'full_index' => ".{$pos['shelf']}.{$pos['slot']}.{$pos['port']}.{$unconfigId}",
                 'oid'        => $oid,
                 'type'       => 'ZTE-ONU',
             ];
@@ -566,141 +583,32 @@ class OltGateway
     }
 
     // ═════════════════════════════════════════════════════
-    // BULK POLLING FOR NOC (Pure SNMP)
+    // ONU SAFETY CHECK & REBOOT (Write Operation)
     // ═════════════════════════════════════════════════════
 
-    /**
-     * Bulk-walk all ONU data for the entire OLT in a single pass.
-     */
-    public function bulkWalkAllOnus(): array
+    /** Baris SN ONU di posisi tertentu, null bila kosong. Exception bila tabel SN tidak terbaca. */
+    protected function zteOnuAt(int $shelf, int $slot, int $port, int $onuId): ?array
     {
-        // 1. Walk SNs
-        $snMap = [];
-        foreach (ZteOids::ONU_SN_TABLES as $tableOid) {
-            $snMap = $this->snmp()->walkSafe($tableOid);
-            if (!empty($snMap)) break;
+        $serials = $this->zteSerials();
+        if ($serials === null) {
+            throw new \RuntimeException('Tabel SN ONU tidak bisa dibaca lewat SNMP (cek community & koneksi OLT).');
+        }
+        foreach ($serials as $row) {
+            if ($row['slot'] === $slot && $row['port'] === $port && $row['onu_id'] === $onuId && ($row['shelf'] === $shelf || $shelf <= 1)) {
+                return $row;
+            }
         }
 
-        // 2. Walk Statuses
-        $statusMap = [];
-        foreach (ZteOids::ONU_STATUS_TABLES as $tableOid) {
-            $statusMap = $this->snmp()->walkSafe($tableOid);
-            if (!empty($statusMap)) break;
-        }
-
-        // 3. Walk Signals
-        $rxMap = [];
-        foreach (ZteOids::RX_POWER_TABLES as $tableOid) {
-            $rxMap = $this->snmp()->walkSafe($tableOid);
-            if (!empty($rxMap)) break;
-        }
-
-        return [
-            'sns'      => $snMap,
-            'statuses' => $statusMap,
-            'signals'  => $rxMap,
-        ];
+        return null;
     }
 
-    /**
-     * Match a customer's ONU data in the bulk SNMP maps.
-     */
-    public function matchCustomerInBulkData(array $bulkData, ?string $index, ?string $sn): array
-    {
-        $result = ['rx_power' => null, 'status' => 'unknown', 'real_index' => null];
-
-        // Parse customer's index if given (e.g. 1/1/7:5 or 1.1.7.5)
-        $targetShelf = null;
-        $targetSlot = null;
-        $targetPort = null;
-        $targetOnuId = null;
-
-        if ($index) {
-            $clean = str_replace([':', '/'], '.', trim($index, '.'));
-            $parts = explode('.', $clean);
-            if (count($parts) >= 4) {
-                $targetShelf = (int)$parts[0];
-                $targetSlot  = (int)$parts[1];
-                $targetPort  = (int)$parts[2];
-                $targetOnuId = (int)$parts[3];
-            }
-        }
-
-        // 1. Match by SN if available
-        if ($sn) {
-            $targetSn = strtoupper(trim($sn));
-            foreach ($bulkData['sns'] as $oid => $rawSn) {
-                $parsedSn = ZteOids::parseSn($rawSn);
-                if (strtoupper($parsedSn) === $targetSn) {
-                    $decoded = ZteOids::parseOidIndex($oid);
-                    if ($decoded) {
-                        $targetShelf = $decoded['shelf'];
-                        $targetSlot  = $decoded['slot'];
-                        $targetPort  = $decoded['port'];
-                        $targetOnuId = $decoded['onu_id'];
-                        $result['real_index'] = "{$targetShelf}/{$targetSlot}/{$targetPort}:{$targetOnuId}";
-                        break;
-                    }
-                }
-            }
-        }
-
-        // 2. Extract Signal & Status using decoded target coordinates
-        if ($targetSlot !== null && $targetPort !== null && $targetOnuId !== null) {
-            // Find Signal
-            foreach ($bulkData['signals'] as $pOid => $pVal) {
-                $pDec = ZteOids::parseOidIndex($pOid);
-                if ($pDec && $pDec['slot'] == $targetSlot && $pDec['port'] == $targetPort && $pDec['onu_id'] == $targetOnuId) {
-                    $dbm = ZteOids::parseSignalToDbm($pVal);
-                    if ($dbm !== null) {
-                        $result['rx_power'] = $dbm;
-                        break;
-                    }
-                }
-            }
-
-            // Find Status
-            foreach ($bulkData['statuses'] as $sOid => $sVal) {
-                $sDec = ZteOids::parseOidIndex($sOid);
-                if ($sDec && $sDec['slot'] == $targetSlot && $sDec['port'] == $targetPort && $sDec['onu_id'] == $targetOnuId) {
-                    $result['status'] = ZteOids::parseOnuStatus($sVal);
-                    break;
-                }
-            }
-        }
-
-        return $result;
-    }
-
-    // ═════════════════════════════════════════════════════
-    // ONU REBOOT VIA SNMP (Write Operation)
-    // ═════════════════════════════════════════════════════
-
-    /**
-     * Reboot an ONU via SNMP SET.
-     */
     /**
      * SN ONU yang saat ini terdaftar di posisi tertentu (dibaca lewat SNMP).
      * Null = tidak ada ONU di posisi itu. Exception = tabel SN tidak bisa dibaca (jangan lanjutkan aksi).
      */
     public function serialAt(int $shelf, int $slot, int $port, int $onuId): ?string
     {
-        foreach (ZteOids::ONU_SN_TABLES as $tableOid) {
-            $map = $this->snmp()->walkSafe($tableOid);
-            if (empty($map)) {
-                continue;
-            }
-            foreach ($map as $oid => $raw) {
-                $d = ZteOids::parseOidIndex($oid);
-                if ($d && $d['slot'] === $slot && $d['port'] === $port && $d['onu_id'] === $onuId && ($d['shelf'] === $shelf || $shelf === 0)) {
-                    return strtoupper(trim((string) ZteOids::parseSn($raw)));
-                }
-            }
-
-            return null;
-        }
-
-        throw new \RuntimeException('Tabel SN ONU tidak bisa dibaca lewat SNMP (cek community & koneksi OLT).');
+        return $this->zteOnuAt($shelf, $slot, $port, $onuId)['sn'] ?? null;
     }
 
     /**
@@ -730,27 +638,42 @@ class OltGateway
         return ['ok' => true, 'reason' => 'SN cocok.', 'actual' => $actual];
     }
 
+    /**
+     * Reboot an ONU via SNMP SET (OID.ifIndex.onuId = 1). ifIndex diambil dari baris SN ONU itu di OLT, bukan
+     * dihitung, sehingga cocok dengan penomoran firmware apa pun.
+     */
+    /** Pesan galat reboot terakhir (dari OLT), untuk ditampilkan ke pengguna. */
+    public ?string $lastError = null;
+
     public function rebootOnu(string $index): bool
     {
+        $this->lastError = null;
         try {
-            $parts = explode('.', ltrim($index, '.'));
-            if (count($parts) < 4) return false;
+            $pos = ZteOids::parseOnuPosition($index);
+            $row = $pos ? $this->zteOnuAt($pos['shelf'], $pos['slot'], $pos['port'], $pos['onu_id']) : null;
+            if (! $row) {
+                $this->lastError = 'ONU tidak ditemukan di posisi itu.';
 
-            $intIndex = ZteOids::onuIndex((int)$parts[0], (int)$parts[1], (int)$parts[2], (int)$parts[3]);
+                return false;
+            }
 
+            // setMany membaca error-status OLT. Dulu set() menganggap penolakan OLT berhasil sehingga tombol reboot
+            // melapor "terkirim" padahal OLT C320 V2.1 menjawab genErr untuk OID ini.
             $writeSnmp = SnmpService::forWrite($this->olt);
-
-            foreach (ZteOids::ONU_ADMIN_OP_OIDS as $oid) {
+            foreach (ZteOids::ONU_REBOOT_OIDS as $oid) {
                 try {
-                    $writeSnmp->set($oid . '.' . $intIndex, 1);
+                    $writeSnmp->setMany([["{$oid}.{$row['port_index']}.{$row['onu_id']}", 'i', 1]]);
+
                     return true;
-                } catch (\Exception $e) {
-                    continue;
+                } catch (\Throwable $e) {
+                    $this->lastError = $e->getMessage();
+                    Log::warning("SNMP reboot ONU {$index} via {$oid} gagal: " . $e->getMessage());
                 }
             }
 
             return false;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
             Log::error("Failed to reboot ONU via SNMP: " . $e->getMessage());
             return false;
         }

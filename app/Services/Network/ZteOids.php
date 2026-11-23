@@ -31,48 +31,60 @@ class ZteOids
 
     // ═══════════════════════════════════════════════
     // ONU REGISTRATION / PHASE STATUS TABLES
-    // Values: 1=logging, 2=los, 3=syncloss, 4=working/online,
+    // Values: 1=logging, 2=los, 3=syncMib, 4=working/online,
     //         5=dyinggasp, 6=authFailed, 7=offline
     // ═══════════════════════════════════════════════
     const ONU_STATUS_TABLES = [
-        '.1.3.6.1.4.1.3902.1012.3.28.2.1.4',         // ZTE C300 V1 Phase Status
+        '.1.3.6.1.4.1.3902.1012.3.28.2.1.4',         // ZTE C300/C320 zxAnGponOnuPhaseState
         '.1.3.6.1.4.1.3902.1082.500.10.2.2.1.8',    // ZTE C320 V2 Phase State
         '.1.3.6.1.4.1.3902.1082.10.1.2.4.1.7',      // ZTE Titan Phase State
-        '.1.3.6.1.4.1.3902.1012.3.28.1.1.2',         // ZTE C300 Admin Status
+        // Dulu ikut .28.1.1.2 ("Admin Status") — itu kolom NAMA ONU, sehingga status terbaca dari nama.
     ];
 
     // ═══════════════════════════════════════════════
-    // ONU NAME / DESCRIPTION TABLES
+    // ONU NAME / DESCRIPTION / TYPE TABLES
+    // zxAnGponOnuCfgTable (.28.1.1): 1 = tipe ONU, 2 = nama, 3 = deskripsi, 5 = SN.
+    // Dulu nama dibaca dari kolom 3 (deskripsi) dan tipe dari kolom 4, sehingga keduanya salah.
     // ═══════════════════════════════════════════════
     const ONU_NAME_TABLES = [
-        '.1.3.6.1.4.1.3902.1012.3.28.1.1.3',         // ZTE C300 V1 Description
+        '.1.3.6.1.4.1.3902.1012.3.28.1.1.2',         // ZTE C300/C320 ONU Name
         '.1.3.6.1.4.1.3902.1082.500.10.2.2.1.4',    // ZTE C320 V2 Name
         '.1.3.6.1.4.1.3902.1082.10.1.2.4.1.4',      // ZTE Titan Name
     ];
 
-    // ═══════════════════════════════════════════════
-    // ONU TYPE / MODEL TABLES
-    // ═══════════════════════════════════════════════
+    const ONU_DESC_TABLES = [
+        '.1.3.6.1.4.1.3902.1012.3.28.1.1.3',         // ZTE C300/C320 ONU Description
+    ];
+
     const ONU_TYPE_TABLES = [
-        '.1.3.6.1.4.1.3902.1012.3.28.1.1.4',         // ZTE C300 V1 Type
+        '.1.3.6.1.4.1.3902.1012.3.28.1.1.1',         // ZTE C300/C320 ONU Type (mis. "ZTE-F609")
         '.1.3.6.1.4.1.3902.1082.500.10.2.2.1.2',    // ZTE C320 V2 Type
     ];
 
-    // ═══════════════════════════════════════════════
-    // OPTICAL POWER (RX Signal dBm) TABLES
-    // ═══════════════════════════════════════════════
-    const RX_POWER_TABLES = [
-        '.1.3.6.1.4.1.3902.1012.3.50.12.1.1.10',     // ZTE C300 ONU Rx Power
-        '.1.3.6.1.4.1.3902.1082.500.1.2.4.2.1.2',    // ZTE C320 V2 / Titan OLT Rx Power (from ONU)
-        '.1.3.6.1.4.1.3902.1082.500.1.2.4.2.1.3',    // ZTE C320 V2 / Titan ONU Rx Power (from OLT)
-        '.1.3.6.1.4.1.3902.1012.3.50.12.1.1.14',     // ZTE C300 OLT Rx Power
+    /** Jarak ONU (meter), indeks ifIndex.onuId. */
+    const ONU_DISTANCE_TABLES = [
+        '.1.3.6.1.4.1.3902.1012.3.11.4.1.2',
     ];
 
     // ═══════════════════════════════════════════════
-    // UNCONFIGURED ONU DISCOVERY TABLES
+    // OPTICAL POWER (RX Signal dBm) TABLES — OID => skala nilai mentah
+    //   onu_rx : ZTE C300/C320 zxAnPonOnuIfRxOpticalPower, indeks ifIndex.onuId.1, dBm = nilai × 0,002 − 30
+    //            (dulu dibagi 1000 → 4316 terbaca +4,3 dBm, dan indeks berakhiran .1 tidak pernah cocok)
+    //   auto   : skala ditebak dari besar nilai (lihat parseSignalToDbm)
+    // Dulu juga ikut .50.12.1.1.14 — itu daya Tx ONU, bukan Rx.
+    // ═══════════════════════════════════════════════
+    const RX_POWER_TABLES = [
+        '.1.3.6.1.4.1.3902.1012.3.50.12.1.1.10'  => 'onu_rx',   // ZTE C300/C320 ONU Rx Power
+        '.1.3.6.1.4.1.3902.1082.500.1.2.4.2.1.2' => 'auto',     // ZTE C320 V2 / Titan
+        '.1.3.6.1.4.1.3902.1082.500.1.2.4.2.1.3' => 'auto',     // ZTE C320 V2 / Titan
+    ];
+
+    // ═══════════════════════════════════════════════
+    // UNCONFIGURED ONU DISCOVERY TABLES (SN ONU yang belum didaftarkan)
+    // Dulu tabel pertama = .28.1.1.5 (SN ONU TERDAFTAR) sehingga semua ONU aktif tampil "belum terdaftar".
     // ═══════════════════════════════════════════════
     const UNCFG_ONU_TABLES = [
-        '.1.3.6.1.4.1.3902.1012.3.28.1.1.5',         // ZTE C300 V1
+        '.1.3.6.1.4.1.3902.1012.3.13.3.1.2',         // ZTE C300/C320 zxAnGponOnuUnCfgSn
         '.1.3.6.1.4.1.3902.1082.500.10.1.2.1.10',    // ZTE C320 V2
         '.1.3.6.1.4.1.3902.1082.500.10.1.2.1.5',     // ZTE C320 V2 alt
         '.1.3.6.1.4.1.3902.1082.500.1.2.4.1.3.1.5',  // ZTE Titan
@@ -96,6 +108,7 @@ class ZteOids
     // HARDWARE MONITORING (CPU & Temperature)
     // ═══════════════════════════════════════════════
     const CPU_OIDS = [
+        '.1.3.6.1.4.1.3902.1015.2.1.1.3.1.9',   // C300/C320 zxAnCardCpuLoad (per kartu)
         '.1.3.6.1.4.1.3902.1082.10.1.3.1.1.3', // Titan CPU
         '.1.3.6.1.4.1.3902.1012.3.1.3.1.1.3',   // C300 CPU
         '.1.3.6.1.2.1.25.3.3.1.2',               // Global Host Resources CPU
@@ -103,36 +116,28 @@ class ZteOids
 
     const TEMP_OIDS = [
         '.1.3.6.1.4.1.3902.1082.10.1.3.1.1.2', // Titan Temp
-        '.1.3.6.1.4.1.3902.1012.3.1.2.1.1.3',   // C300 Temp
+        // Dulu .1012.3.1.2.1.1.3 — itu tabel deskripsi port PON, bukan suhu
     ];
 
     // ═══════════════════════════════════════════════
     // ONU ADMIN OPERATIONS (SNMP SET - Write)
     // ═══════════════════════════════════════════════
-    const ONU_ADMIN_OP_OIDS = [
-        '.1.3.6.1.4.1.3902.1012.3.28.1.1.1',
-        '.1.3.6.1.4.1.3902.1082.500.10.2.2.1.1',
+    /**
+     * Reboot ONU: SET integer 1 ke OID.ifIndex.onuId (MIB ZTE: zxGponService & zxGponOntMgmt). Dulu .28.1.1.1
+     * (kolom TIPE ONU) dengan indeks satu angka hasil portIndex|onuId — tidak pernah mengenai ONU mana pun.
+     *
+     * Diuji di C320 V2.1.0 (ZTE YABE, ONU uji 1/1/7:99, status dipantau 3 menit): zxGponONTReboot → genErr,
+     * zxGponOntReboot → noAccess; keduanya ONU TIDAK reboot. noAccess biasanya = view/ACL community tulis di OLT
+     * tidak mengizinkan tabel itu. Karena itu reboot ZTE dimatikan (config zte.reboot_enabled).
+     */
+    const ONU_REBOOT_OIDS = [
+        '.1.3.6.1.4.1.3902.1012.3.21.3.1.1',         // zxGponOntReboot (zxGponOntActionsTable), reboot(1)
+        '.1.3.6.1.4.1.3902.1012.3.50.11.3.1.1',      // zxGponONTReboot (zxGponONTActionTable), TruthValue true(1)
     ];
 
     // ═══════════════════════════════════════════════
     // HELPERS & INDEX DECODERS
     // ═══════════════════════════════════════════════
-
-    /**
-     * Calculate SNMP port index from shelf/slot/port.
-     */
-    public static function portIndex(int $shelf, int $slot, int $port): int
-    {
-        return ($shelf << 24) | ($slot << 16) | ($port << 8);
-    }
-
-    /**
-     * Calculate SNMP ONU index from shelf/slot/port/onuId.
-     */
-    public static function onuIndex(int $shelf, int $slot, int $port, int $onuId): int
-    {
-        return self::portIndex($shelf, $slot, $port) | $onuId;
-    }
 
     /**
      * Posisi ONU dari indeks yang disimpan di data pelanggan. Menerima semua format yang dipakai sistem:
@@ -157,36 +162,71 @@ class ZteOids
     }
 
     /**
+     * ifIndex port GPON ZTE → posisi. 0x1SSLPP00: nibble atas = tipe (1 = gpon-olt), nibble bawah = shelf − 1,
+     * lalu slot dan port. Contoh C320: 268501248 = gpon-olt_1/1/1, 268566784 = gpon-olt_1/2/1.
+     *
+     * @return array{shelf:int, slot:int, port:int}
+     */
+    public static function decodeIfIndex(int $ifIndex): array
+    {
+        $top = ($ifIndex >> 24) & 0xFF;
+
+        return [
+            'shelf' => $top >= 0x10 ? ($top & 0x0F) + 1 : ($top ?: 1),
+            'slot'  => ($ifIndex >> 16) & 0xFF,
+            'port'  => ($ifIndex >> 8) & 0xFF,
+        ];
+    }
+
+    /** ifIndex port GPON ZTE dari posisi (kebalikan decodeIfIndex). */
+    public static function ifIndex(int $shelf, int $slot, int $port): int
+    {
+        return 0x10000000 | ((max(1, $shelf) - 1) << 24) | ($slot << 16) | ($port << 8);
+    }
+
+    /**
+     * ifIndex vport untuk tabel service-port OLT (.1015.8): 0xA0000000 | (port−1)<<16 | (onu−1)<<8 | (vport−1).
+     * Diturunkan dari 2.367 service-port C320 asli (slot 1): port 1 = 354 baris = 118 ONU × 3, port 7 = 98 ONU × 3.
+     * Penomoran slot lain belum teramati → null (jangan menulis ke slot yang belum terverifikasi).
+     */
+    public static function vportIfIndex(int $slot, int $port, int $onuId, int $vport): ?int
+    {
+        if ($slot !== 1 || $port < 1 || $port > 16 || $onuId < 1 || $onuId > 128 || $vport < 1 || $vport > 255) {
+            return null;
+        }
+
+        return 0xA0000000 | (($port - 1) << 16) | (($onuId - 1) << 8) | ($vport - 1);
+    }
+
+    /** Kunci posisi untuk peta tabel: "shelf/slot/port/onu". */
+    public static function positionKey(array $d): string
+    {
+        return "{$d['shelf']}/{$d['slot']}/{$d['port']}/{$d['onu_id']}";
+    }
+
+    /**
      * Decode an OID string into [shelf, slot, port, onu_id].
-     * Handles 2-part integer index (.portIdx.onuId), 4-part (.shelf.slot.port.onuId), and 5-part tails.
+     * Format A: ….ifIndex.onuId, juga dengan sub-indeks di belakang (….ifIndex.onuId.1 pada tabel optik C320 —
+     * dulu tidak dikenali sehingga sinyal Rx ONU ZTE selalu kosong). Format B: ….shelf.slot.port.onuId.
      */
     public static function parseOidIndex(string $oid): ?array
     {
-        $clean = ltrim($oid, '.');
-        $parts = explode('.', $clean);
+        $parts = explode('.', ltrim($oid, '.'));
         $count = count($parts);
 
         if ($count < 2) return null;
 
-        $last = (int) $parts[$count - 1];
-        $secondLast = (int) $parts[$count - 2];
+        // Format A: ifIndex (>= 65536; tidak pernah muncul di prefiks OID enterprise ZTE) di 3 komponen terakhir
+        for ($i = $count - 2; $i >= max(0, $count - 3); $i--) {
+            $ifIndex = (int) $parts[$i];
+            if ($ifIndex >= 65536) {
+                $onuId = (int) $parts[$i + 1];
+                if ($onuId < 1 || $onuId > 256) {
+                    return null;
+                }
 
-        // Format A: [portIndex, onuId] e.g. .268501248.5 or .16843008.5
-        if ($secondLast > 1000) {
-            $shelf = ($secondLast >> 24) & 0xFF;
-            if ($shelf > 15) {
-                $shelf = ($shelf & 0x0F);
+                return self::decodeIfIndex($ifIndex) + ['onu_id' => $onuId, 'port_index' => $ifIndex];
             }
-            $slot = ($secondLast >> 16) & 0xFF;
-            $port = ($secondLast >> 8) & 0xFF;
-
-            return [
-                'shelf'      => $shelf ?: 1,
-                'slot'       => $slot,
-                'port'       => $port,
-                'onu_id'     => $last,
-                'port_index' => $secondLast,
-            ];
         }
 
         // Format B: [shelf, slot, port, onuId] e.g. .1.1.7.5
@@ -202,7 +242,7 @@ class ZteOids
                     'slot'       => $slot,
                     'port'       => $port,
                     'onu_id'     => $onuId,
-                    'port_index' => self::portIndex($shelf ?: 1, $slot, $port),
+                    'port_index' => self::ifIndex($shelf ?: 1, $slot, $port),
                 ];
             }
         }
@@ -228,6 +268,128 @@ class ZteOids
             7 => 'offline',
             default => is_string($value) && !is_numeric($value) ? strtolower($value) : 'unknown',
         };
+    }
+
+    /**
+     * Arti kode zxAnGponOnuPhaseState berbeda per firmware:
+     *  - 'v2' (C320/C300 V2.x, terverifikasi di C320 V2.1.0: 726 ONU ber-Rx semuanya bernilai 3):
+     *         0 logging, 1 LOS, 2 syncMib, 3 working, 4 dying gasp, 5 auth failed, 6 offline
+     *  - 'v1' (firmware lama): 1 logging, 2 LOS, 3 syncMib, 4 working, 5 dying gasp, 6 auth failed, 7 offline
+     * Dulu hanya 'v1' sehingga di C320 V2.1 semua ONU online terbaca "syncloss" dengan sinyal LOST.
+     */
+    public static function parsePhase($value, string $scheme = 'v2'): string
+    {
+        if (! is_numeric($value)) {
+            return self::parseOnuStatus($value);
+        }
+        $map = $scheme === 'v1'
+            ? [1 => 'logging', 2 => 'los', 3 => 'syncloss', 4 => 'online', 5 => 'dying-gasp', 6 => 'auth-failed', 7 => 'offline']
+            : [0 => 'logging', 1 => 'los', 2 => 'syncloss', 3 => 'online', 4 => 'dying-gasp', 5 => 'auth-failed', 6 => 'offline'];
+
+        return $map[(int) $value] ?? 'unknown';
+    }
+
+    /**
+     * Tentukan skema kode fase dari data: nilai fase terbanyak pada ONU yang punya Rx valid = "working".
+     * Tanpa ONU ber-Rx: nilai 7 hanya ada di skema v1; selain itu v2 (yang terverifikasi di perangkat).
+     *
+     * @param  array<string, mixed>  $phases  posisi => kode fase
+     * @param  array<string, bool>  $hasRx  posisi => Rx valid
+     */
+    public static function detectPhaseScheme(array $phases, array $hasRx): ?string
+    {
+        $count = [];
+        foreach ($phases as $key => $v) {
+            if (! empty($hasRx[$key]) && is_numeric($v)) {
+                $count[(int) $v] = ($count[(int) $v] ?? 0) + 1;
+            }
+        }
+        if ($count) {
+            arsort($count);
+            $working = array_key_first($count);
+            if ($working === 3 || $working === 4) {
+                return $working === 4 ? 'v1' : 'v2';
+            }
+        }
+        if (in_array(7, array_map('intval', array_filter($phases, 'is_numeric')), true)) {
+            return 'v1';
+        }
+
+        return null;   // belum bisa ditentukan
+    }
+
+    /**
+     * Tabel status ONU .28.2.1 (indeks ifIndex.onuId): 4 fase, 5 waktu terakhir online, 6 waktu terakhir putus,
+     * 7 penyebab putus terakhir. Waktu dicatat dengan jam OLT.
+     */
+    const ONU_LAST_UP = '.1.3.6.1.4.1.3902.1012.3.28.2.1.5';
+    const ONU_LAST_DOWN = '.1.3.6.1.4.1.3902.1012.3.28.2.1.6';
+    const ONU_LAST_DOWN_CAUSE = '.1.3.6.1.4.1.3902.1012.3.28.2.1.7';
+
+    /**
+     * Kode penyebab putus terakhir. Diturunkan dari 789 ONU C320 V2.1.0 asli: semua ONU yang sedang dying gasp
+     * berkode 9, yang sedang LOS berkode 2/3, yang offline sejak didaftarkan berkode 1. Kode lain ditampilkan
+     * apa adanya ("kode N") sampai terkonfirmasi.
+     */
+    public static function downCause($code): ?string
+    {
+        if (! is_numeric($code)) {
+            return null;
+        }
+
+        return match ((int) $code) {
+            1 => null,   // belum pernah putus / tidak diketahui
+            2 => 'LOS — optik/kabel putus',
+            3 => 'LOSi — sinyal optik ONU hilang',
+            9 => 'Dying gasp — listrik ONU mati',
+            default => 'Putus (kode ' . (int) $code . ')',
+        };
+    }
+
+    /** Waktu dari OLT; null bila jam OLT jelas belum diatur (tahun < 2015) atau kosong. */
+    public static function oltTime($value): ?string
+    {
+        $v = trim((string) $value);
+        if (! preg_match('/^(\d{4})-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $v, $m)) {
+            return null;
+        }
+
+        return (int) $m[1] >= 2015 ? $v : null;
+    }
+
+    /** Keterangan status ONU untuk tampilan. */
+    public static function statusReason(string $status): string
+    {
+        return match ($status) {
+            'online' => 'Normal (Online)',
+            'los' => 'LOS — optik/kabel putus',
+            'dying-gasp' => 'Dying gasp — listrik ONU mati',
+            'offline' => 'Offline',
+            'logging' => 'Sedang registrasi',
+            'syncloss' => 'Sinkronisasi MIB',
+            'auth-failed' => 'Autentikasi gagal',
+            default => 'Status tidak diketahui',
+        };
+    }
+
+    /**
+     * Nilai optik mentah → dBm sesuai skala tabel (lihat RX_POWER_TABLES). null = tidak ada sinyal / tidak valid.
+     */
+    public static function rxToDbm($rawValue, string $scale = 'auto'): ?float
+    {
+        if ($scale !== 'onu_rx') {
+            return self::parseSignalToDbm($rawValue);
+        }
+        if (! is_numeric($rawValue)) {
+            return null;
+        }
+        $v = (int) $rawValue;
+        if ($v <= 0 || $v >= 65535) {
+            return null;   // 65535 = ONU offline / tidak terbaca
+        }
+        $dbm = $v * 0.002 - 30;
+
+        return $dbm < -50 || $dbm > 10 ? null : round($dbm, 2);
     }
 
     /**
@@ -278,7 +440,15 @@ class ZteOids
      */
     public static function parseSn($sn): string
     {
-        if (empty($sn)) return '';
+        if ($sn === null || $sn === '') return '';
+        $sn = (string) $sn;
+
+        // snmpwalk CLI menampilkan SN biner sebagai "Hex-STRING: 5A 54 45 47 C1 23 45 67" — dulu dikembalikan
+        // apa adanya (dengan spasi) sehingga tidak pernah cocok dengan SN pelanggan.
+        $spaced = trim($sn, "\"' \t\r\n");
+        if (preg_match('/^[0-9A-Fa-f]{2}([ :][0-9A-Fa-f]{2}){7}$/', $spaced)) {
+            $sn = str_replace([' ', ':'], '', $spaced);
+        }
 
         // Case 1: 8 raw binary bytes (First 4 = Vendor e.g. ZTEG, last 4 = hex serial)
         if (strlen($sn) === 8) {

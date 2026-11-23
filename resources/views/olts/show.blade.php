@@ -43,6 +43,9 @@
                     <x-icon name="bolt" class="w-4 h-4" /> <span x-text="testing ? 'Menguji…' : 'Tes koneksi'"></span>
                 </button>
                 <a href="{{ route('olts.show', [$olt, 'refresh' => 1]) }}" class="btn-secondary"><x-icon name="refresh" class="w-4 h-4" /> Perbarui</a>
+                @if(str_contains(strtoupper((string) $olt->olt_type), 'ZTE'))
+                    <a href="{{ route('olts.zte-config', $olt) }}" class="btn-secondary"><x-icon name="settings" class="w-4 h-4" /> Profil & konfigurasi</a>
+                @endif
                 @if($canWebWrite)
                     <form method="POST" action="{{ route('olts.save-config', $olt) }}" onsubmit="return confirm('Simpan konfigurasi OLT ke flash sekarang?')">@csrf
                         <button class="{{ $unsavedAt ? 'btn-primary' : 'btn-secondary' }}" title="{{ $savedAt ? 'Terakhir disimpan ' . \Carbon\Carbon::createFromTimestamp($savedAt)->diffForHumans() : 'Simpan konfigurasi berjalan ke flash OLT' }}">

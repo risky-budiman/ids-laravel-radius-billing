@@ -213,6 +213,8 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             Route::middleware('role:administrator')->group(function () {
                 Route::resource('olts', \App\Http\Controllers\OltController::class)->except(['index', 'show']);
                 Route::post('olts/{olt}/test-web-login', [\App\Http\Controllers\OltController::class, 'testWebLogin'])->name('olts.test-web-login');
+                Route::post('olts/{olt}/zte-config/profile', [\App\Http\Controllers\OltController::class, 'zteProfile'])->name('olts.zte-profile');
+                Route::post('olts/{olt}/ports/{port}/onus/zte-config', [\App\Http\Controllers\OltController::class, 'onuConfigWrite'])->name('olts.onus.zte-config');
             });
             Route::resource('olts', \App\Http\Controllers\OltController::class)->only(['index', 'show']);
             Route::post('olts/{olt}/test-connection', [\App\Http\Controllers\OltController::class, 'testConnection'])->name('olts.test-connection');
@@ -221,6 +223,8 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             Route::get('olts/{olt}/ports/{port}', [\App\Http\Controllers\OltController::class, 'showPort'])->name('olts.show-port');
             Route::post('olts/{olt}/sync-all-ports', [\App\Http\Controllers\OltController::class, 'syncAllPorts'])->name('olts.sync-all-ports');
             Route::get('olts/{olt}/ports/{port}/data', [\App\Http\Controllers\OltController::class, 'getPortData'])->name('olts.get-port-data');
+            Route::get('olts/{olt}/zte-config', [\App\Http\Controllers\OltController::class, 'zteConfig'])->name('olts.zte-config');
+            Route::get('olts/{olt}/ports/{port}/onus/config', [\App\Http\Controllers\OltController::class, 'onuConfig'])->name('olts.onus.config');
             Route::post('olts/{olt}/ports/{port}/onus/reboot', [\App\Http\Controllers\OltController::class, 'rebootOnu'])->name('olts.onus.reboot');
             Route::post('olts/{olt}/ports/{port}/onus/info', [\App\Http\Controllers\OltController::class, 'updateOnuInfo'])->name('olts.onus.info');
             Route::post('olts/{olt}/ports/{port}/onus/delete', [\App\Http\Controllers\OltController::class, 'deleteOnu'])->name('olts.onus.delete');

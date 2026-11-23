@@ -492,6 +492,118 @@ class OltController extends Controller
         ]);
     }
 
+    /** Profil & daftar konfigurasi OLT ZTE (T-CONT, traffic, tipe ONU, VLAN, profil VLAN) — dibaca lewat SNMP. */
+    public function zteConfig(Request $request, Olt $olt)
+    {
+        abort_unless(str_contains(strtoupper((string) $olt->olt_type), 'ZTE'), 404);
+        $error = null;
+        try {
+            $profiles = \App\Services\Network\ZteConfigService::forOlt($olt)->profiles($olt->id, $request->boolean('fresh'));
+            if (! array_filter($profiles)) {
+                $error = 'OLT tidak mengembalikan data profil lewat SNMP. Periksa koneksi & community.';
+            }
+        } catch (\Throwable $e) {
+            $profiles = ['tcont' => [], 'traffic' => [], 'onu_types' => [], 'vlans' => [], 'vlan_profiles' => []];
+            $error = 'Pembacaan SNMP gagal: ' . $e->getMessage();
+        }
+
+        return view('olts.zte_config', ['olt' => $olt, 'profiles' => $profiles, 'error' => $error,
+            'dbaTypes' => \App\Services\Network\ZteConfigService::DBA_TYPES,
+            'tab' => in_array($request->query('tab'), ['tcont', 'traffic', 'onu_types', 'vlans', 'vlan_profiles'], true) ? $request->query('tab') : 'tcont',
+            'canWrite' => $request->user()->isAdministrator() && config('zte.write_enabled'),
+            'testMode' => (bool) config('zte.write_test_only'), 'testPrefix' => config('zte.test_profile_prefix')]);
+    }
+
+    /** Tambah / ubah / hapus profil ZTE (administrator; pengaman & log di ZteConfigWriter). */
+    public function zteProfile(Request $request, Olt $olt)
+    {
+        abort_unless(str_contains(strtoupper((string) $olt->olt_type), 'ZTE'), 404);
+        $data = $request->validate([
+            'kind' => 'required|in:tcont,traffic,vlan_profile',
+            'action' => 'required|in:save,delete',
+            'id' => 'nullable|integer|min:1|max:1000',
+            'name' => 'nullable|string|max:30',
+            'type' => 'nullable|integer|min:1|max:5',
+            'fixed' => 'nullable|integer|min:0',
+            'assured' => 'nullable|integer|min:0',
+            'max' => 'nullable|integer|min:0',
+            'cir' => 'nullable|integer|min:0',
+            'pir' => 'nullable|integer|min:0',
+            'vid' => 'nullable|integer|min:1|max:4094',
+            'priority' => 'nullable|integer|min:0|max:7',
+        ]);
+        $m = new \App\Services\Network\ZteProfileManager($olt);
+        $id = isset($data['id']) ? (int) $data['id'] : null;
+        $name = trim((string) ($data['name'] ?? ''));
+        $r = match ($data['kind'] . ':' . $data['action']) {
+            'tcont:save' => $m->saveTcont($id, $name, (int) ($data['type'] ?? 0), (int) ($data['fixed'] ?? 0), (int) ($data['assured'] ?? 0), (int) ($data['max'] ?? 0)),
+            'tcont:delete' => $m->deleteTcont((int) $id),
+            'traffic:save' => $id ? $m->updateTraffic($id, (int) ($data['cir'] ?? 0), (int) ($data['pir'] ?? 0))
+                : ['ok' => false, 'message' => 'Profil traffic baru belum bisa dibuat lewat SNMP (firmware OLT memotong namanya menjadi 2 huruf).'],
+            'traffic:delete' => $m->deleteTraffic((int) $id),
+            'vlan_profile:save' => $m->saveVlanProfile($name, (int) ($data['vid'] ?? 0), (int) ($data['priority'] ?? 0)),
+            'vlan_profile:delete' => $m->deleteVlanProfile($name),
+        };
+
+        return redirect()->route('olts.zte-config', [$olt, 'tab' => $data['kind'] === 'vlan_profile' ? 'vlan_profiles' : $data['kind']])
+            ->with($r['ok'] ? 'success' : 'error', $r['message']);
+    }
+
+    /** Ubah T-CONT / GEM satu ONU ZTE (administrator; mode uji, cek SN & log di ZteOnuConfigManager). */
+    public function onuConfigWrite(Request $request, Olt $olt, OltPonPort $port)
+    {
+        abort_unless((int) $port->olt_id === (int) $olt->id, 404);
+        $data = $request->validate([
+            'action' => 'required|in:tcont_profile,gem_traffic,add_service,remove_gem,sp_add,sp_remove,sp_vlan',
+            'vport' => 'nullable|integer|min:1|max:255', 'sp' => 'nullable|integer|min:1|max:255', 'vlan' => 'nullable|integer|min:1|max:4094',
+            'index' => 'required|string|max:40', 'sn' => 'required|string|max:40',
+            'tcont' => 'nullable|integer|min:1|max:8', 'gem' => 'nullable|integer|min:1|max:32',
+            'profile' => 'nullable|string|max:40', 'up' => 'nullable|string|max:40', 'down' => 'nullable|string|max:40',
+            'name' => 'nullable|string|max:20', 'traffic' => 'nullable|string|max:40',
+        ]);
+        $m = new \App\Services\Network\ZteOnuConfigManager($olt);
+        [$i, $sn] = [$data['index'], strtoupper($data['sn'])];
+        $r = match ($data['action']) {
+            'tcont_profile' => $m->setTcontProfile($i, $sn, (int) ($data['tcont'] ?? 0), (string) ($data['profile'] ?? '')),
+            'gem_traffic' => $m->setGemTraffic($i, $sn, (int) ($data['gem'] ?? 0), (string) ($data['up'] ?? ''), (string) ($data['down'] ?? '')),
+            'add_service' => $m->addService($i, $sn, (string) ($data['name'] ?? ''), (string) ($data['profile'] ?? ''), (string) ($data['traffic'] ?? '')),
+            'remove_gem' => $m->removeGem($i, $sn, (int) ($data['gem'] ?? 0)),
+            // Satu VLAN untuk user-vlan & VLAN OLT (lihat ZteOnuConfigManager::vlanError)
+            'sp_add' => $m->addServicePort($i, $sn, (int) ($data['vport'] ?? 0), (string) ($data['name'] ?? ''), (int) ($data['vlan'] ?? 0), (int) ($data['vlan'] ?? 0)),
+            'sp_remove' => $m->removeServicePort($i, $sn, (int) ($data['vport'] ?? 0), (int) ($data['sp'] ?? 0)),
+            'sp_vlan' => $m->changeServicePortVlan($i, $sn, (int) ($data['vport'] ?? 0), (int) ($data['sp'] ?? 0), (int) ($data['vlan'] ?? 0), (int) ($data['vlan'] ?? 0)),
+        };
+
+        return response()->json(['success' => $r['ok'], 'message' => $r['message']], $r['ok'] ? 200 : 422);
+    }
+
+    /** T-CONT, GEM port, vport, WAN & VLAN port satu ONU ZTE (JSON untuk panel detail ONU). */
+    public function onuConfig(Request $request, Olt $olt, OltPonPort $port)
+    {
+        abort_unless((int) $port->olt_id === (int) $olt->id, 404);
+        $data = $request->validate(['index' => 'required|string|max:40', 'ip' => 'nullable|boolean']);
+        if ($this->isHsgq($olt)) {
+            return response()->json(['success' => false, 'message' => 'Konfigurasi T-CONT/GEM hanya untuk OLT ZTE (GPON).'], 422);
+        }
+        $pos = \App\Services\Network\ZteOids::parseOnuPosition($data['index']);
+        if (! $pos) {
+            return response()->json(['success' => false, 'message' => 'Format posisi ONU tidak dikenali.'], 422);
+        }
+        try {
+            $svc = \App\Services\Network\ZteConfigService::forOlt($olt);
+            $config = $svc->onuConfig(\App\Services\Network\ZteOids::ifIndex($pos['shelf'], $pos['slot'], $pos['port']), $pos['onu_id'],
+                $svc->profiles($olt->id), $request->boolean('ip'));
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Pembacaan SNMP gagal: ' . $e->getMessage()], 502);
+        }
+
+        $profiles = $svc->profiles($olt->id);
+
+        return response()->json(['success' => true, 'config' => $config,
+            'profiles' => ['tcont' => array_column($profiles['tcont'], 'name'), 'traffic' => array_column($profiles['traffic'], 'name'),
+                'vlans' => array_map(fn ($v) => ['vid' => $v['vid'], 'name' => $v['name']], $profiles['vlans'])]]);
+    }
+
     /** Aksi ONU yang tersedia untuk OLT ini. ZTE: reboot lewat SNMP. HSGQ: semua aksi lewat API web OLT. */
     private function onuCapabilities(Olt $olt): array
     {
@@ -499,9 +611,14 @@ class OltController extends Controller
         $web = $isHsgq && filled($olt->web_username) && filled($olt->web_password);
         $needWeb = 'Butuh akses web OLT (Ubah OLT → Akses web OLT).';
 
+        // ZTE: OID reboot lama ditolak OLT C320 V2.1 (genErr); kolom reboot bersifat tulis-saja sehingga tidak bisa
+        // ditemukan dengan membaca — tombol dimatikan dengan alasan sampai OID dari MIB ZTE terverifikasi di ONU uji.
+        $zteReboot = 'Reboot ONU ZTE lewat SNMP belum tersedia: OID reboot dari MIB ZTE belum terverifikasi di OLT ini (ditolak OLT: genErr / noAccess). Reboot lewat CLI OLT untuk sementara.';
+
         return [
-            'reboot' => ! $isHsgq || $web,
-            'reboot_hint' => $isHsgq && ! $web ? 'Reboot ONU HSGQ: ' . $needWeb : null,
+            'reboot' => $isHsgq ? $web : (bool) config('zte.reboot_enabled'),
+            'reboot_hint' => $isHsgq ? ($web ? null : 'Reboot ONU HSGQ: ' . $needWeb) : (config('zte.reboot_enabled') ? null : $zteReboot),
+            'zte_config_write' => ! $isHsgq && config('zte.write_enabled') && (auth()->user()?->isAdministrator() ?? false),
             'edit' => $web,
             'edit_hint' => $web ? null : ($isHsgq ? 'Ubah nama/deskripsi ONU HSGQ: ' . $needWeb : 'Ubah nama/deskripsi ONU ZTE belum didukung lewat SNMP.'),
             'allow' => $web,
@@ -651,7 +768,7 @@ class OltController extends Controller
         \App\Models\ActivityLog::log($ok ? 'onu_rebooted' : 'onu_reboot_failed',
             ($ok ? 'ONU di-reboot' : 'Reboot ONU GAGAL') . " di {$olt->name}: posisi {$data['index']}, SN {$data['sn']}.", $olt);
 
-        return response()->json(['success' => $ok, 'message' => $ok ? 'Perintah reboot terkirim ke ONU.' : 'OLT menolak perintah reboot (periksa write community/SNMPv3).'], $ok ? 200 : 502);
+        return response()->json(['success' => $ok, 'message' => $ok ? 'Perintah reboot terkirim ke ONU.' : 'OLT menolak perintah reboot: ' . ($gateway->lastError ?: 'periksa write community/SNMPv3.')], $ok ? 200 : 502);
     }
 
     /**

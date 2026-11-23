@@ -58,7 +58,7 @@
         </div>
 
         {{-- Info kemampuan & error --}}
-        <template x-if="caps && !caps.reboot && !caps.web_configured">
+        <template x-if="caps && !caps.reboot && !caps.web_configured && @js(str_contains(strtoupper((string) $olt->olt_type), 'HSGQ'))">
             <div class="flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300">
                 <x-icon name="exclamation" class="w-5 h-5 shrink-0" />
                 <p>Allow, reboot, ubah & hapus ONU serta deskripsi di OLT HSGQ tidak tersedia lewat SNMP — butuh <strong>akses web OLT</strong>.
@@ -197,6 +197,118 @@
                                     </dd>
                                 </div>
                             </dl>
+                            @if(str_contains(strtoupper((string) $olt->olt_type), 'ZTE'))
+                                {{-- Konfigurasi ONU ZTE (SNMP): T-CONT, GEM port, VLAN, WAN --}}
+                                <div class="space-y-3 border-t border-surface-100 p-5 dark:border-surface-800">
+                                    <div class="flex items-center justify-between">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Konfigurasi ONU</p>
+                                        <button type="button" class="text-xs text-primary-600 hover:underline" @click="loadConfig(selected, false)" :disabled="cfgLoading">Muat ulang</button>
+                                    </div>
+                                    <p x-show="cfgLoading" class="text-xs text-surface-500">Membaca dari OLT…</p>
+                                    <p x-show="cfgError" x-cloak class="text-xs text-rose-600" x-text="cfgError"></p>
+                                    <template x-if="cfg">
+                                        <div class="space-y-3 text-xs">
+                                            <div>
+                                                <p class="mb-1 font-medium text-surface-700 dark:text-surface-200">T-CONT</p>
+                                                <template x-for="t in cfg.tconts" :key="'t' + t.id">
+                                                    <div class="flex items-center justify-between gap-2 py-0.5"><span><span class="tabular-nums text-surface-500" x-text="t.id"></span> · <span x-text="t.name || '—'"></span></span>
+                                                        <template x-if="!caps?.zte_config_write"><span class="font-medium" x-text="t.profile"></span></template>
+                                                        <template x-if="caps?.zte_config_write">
+                                                            <span class="flex items-center gap-1">
+                                                                <select class="input py-0.5 text-xs" x-model="t.profile" :disabled="cfgBusy"><template x-for="n in cfgProfiles.tcont" :key="n"><option :value="n" x-text="n" :selected="n === t.profile"></option></template></select>
+                                                                <button type="button" class="btn-secondary btn-sm" :disabled="cfgBusy" @click="zteWrite({ action: 'tcont_profile', tcont: t.id, profile: t.profile }, 'Ubah profil T-CONT ' + t.id + ' menjadi ' + t.profile + '?')">Simpan</button>
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <p x-show="!cfg.tconts.length" class="text-surface-500">Tidak ada T-CONT.</p>
+                                            </div>
+                                            <div>
+                                                <p class="mb-1 font-medium text-surface-700 dark:text-surface-200">GEM port</p>
+                                                <template x-for="g in cfg.gems" :key="'g' + g.id">
+                                                    <div class="py-0.5">
+                                                        <div class="flex justify-between gap-2"><span><span class="tabular-nums text-surface-500" x-text="g.id"></span> · <span x-text="g.name || '—'"></span> <span class="text-surface-500" x-text="'(T-CONT ' + g.tcont + ', gemport ' + g.gemport + ')'"></span></span>
+                                                            <span class="font-medium" x-show="!caps?.zte_config_write" x-text="g.up === g.down ? g.up : g.up + ' / ' + g.down"></span></div>
+                                                        <template x-if="caps?.zte_config_write">
+                                                            <div class="mt-1 flex flex-wrap items-center gap-1">
+                                                                <span class="text-surface-500">naik</span><select class="input py-0.5 text-xs w-auto" x-model="g.up" :disabled="cfgBusy"><template x-for="n in cfgProfiles.traffic" :key="n"><option :value="n" x-text="n" :selected="n === g.up"></option></template></select>
+                                                                <span class="text-surface-500">turun</span><select class="input py-0.5 text-xs w-auto" x-model="g.down" :disabled="cfgBusy"><template x-for="n in cfgProfiles.traffic" :key="n"><option :value="n" x-text="n" :selected="n === g.down"></option></template></select>
+                                                                <button type="button" class="btn-secondary btn-sm" :disabled="cfgBusy" @click="zteWrite({ action: 'gem_traffic', gem: g.id, up: g.up, down: g.down }, 'Ubah traffic GEM ' + g.id + '?')">Simpan</button>
+                                                                <button type="button" class="btn-ghost btn-sm text-rose-600" :disabled="cfgBusy" @click="zteWrite({ action: 'remove_gem', gem: g.id }, 'Hapus GEM ' + g.id + ' (' + (g.name || '') + ')? T-CONT-nya ikut dihapus bila tidak dipakai GEM lain. Layanan di GEM ini terputus.')">Hapus</button>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <p x-show="!cfg.gems.length" class="text-surface-500">Tidak ada GEM port.</p>
+                                                <template x-if="caps?.zte_config_write">
+                                                    <div class="mt-2 rounded-lg border border-surface-200 p-2 dark:border-surface-700" x-data="{ nm: '', tp: '', tf: '' }">
+                                                        <p class="mb-1 font-medium text-surface-600 dark:text-surface-300">Tambah layanan (T-CONT + GEM)</p>
+                                                        <div class="flex flex-wrap items-center gap-1">
+                                                            <input class="input py-0.5 text-xs w-24" x-model="nm" maxlength="20" placeholder="Nama">
+                                                            <select class="input py-0.5 text-xs w-auto" x-model="tp"><option value="">Profil T-CONT</option><template x-for="n in cfgProfiles.tcont" :key="n"><option :value="n" x-text="n"></option></template></select>
+                                                            <select class="input py-0.5 text-xs w-auto" x-model="tf"><option value="">Traffic</option><template x-for="n in cfgProfiles.traffic" :key="n"><option :value="n" x-text="n"></option></template></select>
+                                                            <button type="button" class="btn-primary btn-sm" :disabled="cfgBusy || !nm || !tp || !tf" @click="zteWrite({ action: 'add_service', name: nm, profile: tp, traffic: tf }, 'Tambah T-CONT + GEM ' + nm + ' ke ONU ini?')">Tambah</button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                                <p x-show="cfgMsg" x-cloak class="mt-1" :class="cfgMsgOk ? 'text-emerald-600' : 'text-rose-600'" x-text="cfgMsg"></p>
+                                            </div>
+                                            <div>
+                                                <p class="mb-1 font-medium text-surface-700 dark:text-surface-200">Layanan di ONU (service)</p>
+                                                <template x-for="w in cfg.wans" :key="'w' + w.id">
+                                                    <div class="flex justify-between gap-2 py-0.5"><span x-text="w.id + ' · ' + (w.name || '—')"></span><span class="font-medium tabular-nums" x-text="w.vlan ? 'VLAN ' + w.vlan : '—'"></span></div>
+                                                </template>
+                                                <template x-for="v in cfg.port_vlans" :key="'v' + v.port + '-' + v.vlan">
+                                                    <div class="flex justify-between gap-2 py-0.5 text-surface-500"><span x-text="'Port ' + v.port"></span><span class="tabular-nums" x-text="'VLAN ' + v.vlan"></span></div>
+                                                </template>
+                                                <p x-show="!cfg.wans.length && !cfg.port_vlans.length" class="text-surface-500">Tidak ada layanan/VLAN.</p>
+                                                <template x-for="pp in (cfg.pppoe || [])" :key="'pp' + pp.id">
+                                                    <div class="flex justify-between gap-2 py-0.5"><span>PPPoE di ONU</span><span class="font-mono" x-text="pp.username"></span></div>
+                                                </template>
+                                            </div>
+                                            <div>
+                                                <p class="mb-1 font-medium text-surface-700 dark:text-surface-200">Service-port OLT (vport → VLAN)</p>
+                                                <template x-for="sp in (cfg.service_ports || [])" :key="'sp' + sp.vport + '-' + sp.id">
+                                                    <div class="flex flex-wrap items-center justify-between gap-1 py-0.5">
+                                                        <span><span class="tabular-nums text-surface-500" x-text="sp.id"></span> · <span x-text="sp.name || '—'"></span> <span class="text-surface-500" x-text="'(vport ' + sp.vport + ')'"></span></span>
+                                                        <span x-show="!caps?.zte_config_write" class="font-medium tabular-nums" x-text="'VLAN ' + sp.vlan"></span>
+                                                        <template x-if="caps?.zte_config_write">
+                                                            <span class="flex items-center gap-1">
+                                                                <select class="input py-0.5 text-xs w-auto" x-model.number="sp.vlan" :disabled="cfgBusy"><template x-for="v in (cfgProfiles.vlans || [])" :key="v.vid"><option :value="v.vid" x-text="v.vid + ' ' + v.name" :selected="v.vid === sp.vlan"></option></template></select>
+                                                                <button type="button" class="btn-secondary btn-sm" :disabled="cfgBusy" @click="zteWrite({ action: 'sp_vlan', vport: sp.vport, sp: sp.id, vlan: sp.vlan }, 'Ganti VLAN service-port ' + sp.id + ' (' + sp.name + ') menjadi ' + sp.vlan + '? Service-port dihapus lalu dibuat ulang: layanan ini terputus beberapa detik.')">Ganti</button>
+                                                                <button type="button" class="btn-ghost btn-sm text-rose-600" :disabled="cfgBusy" @click="zteWrite({ action: 'sp_remove', vport: sp.vport, sp: sp.id }, 'Hapus service-port ' + sp.id + ' (' + sp.name + ')? Layanan di vport ini terputus.')">Hapus</button>
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <p x-show="!(cfg.service_ports || []).length" class="text-surface-500">Tidak ada service-port.</p>
+                                                <template x-if="caps?.zte_config_write && (cfg.vports || []).length">
+                                                    <div class="mt-2 rounded-lg border border-surface-200 p-2 dark:border-surface-700" x-data="{ vp: '', nm: '', vl: '' }">
+                                                        <p class="mb-1 font-medium text-surface-600 dark:text-surface-300">Tambah service-port</p>
+                                                        <div class="flex flex-wrap items-center gap-1">
+                                                            <select class="input py-0.5 text-xs w-auto" x-model.number="vp"><option value="">vport</option><template x-for="v in cfg.vports" :key="'vp' + v.id"><option :value="v.id" x-text="v.name || ('vport' + v.id)"></option></template></select>
+                                                            <input class="input py-0.5 text-xs w-24" x-model="nm" maxlength="20" placeholder="Nama">
+                                                            <select class="input py-0.5 text-xs w-auto" x-model.number="vl"><option value="">VLAN</option><template x-for="v in (cfgProfiles.vlans || [])" :key="'nv' + v.vid"><option :value="v.vid" x-text="v.vid + ' ' + v.name"></option></template></select>
+                                                            <button type="button" class="btn-primary btn-sm" :disabled="cfgBusy || !vp || !nm || !vl" @click="zteWrite({ action: 'sp_add', vport: vp, name: nm, vlan: vl }, 'Tambah service-port ' + nm + ' VLAN ' + vl + ' di vport ' + vp + '?')">Tambah</button>
+                                                        </div>
+                                                        <p class="mt-1 text-surface-500">VLAN harus sudah ada di OLT. User-VLAN = VLAN OLT, seperti semua service-port yang ada.</p>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <div>
+                                                <p class="mb-1 font-medium text-surface-700 dark:text-surface-200">IP di ONU</p>
+                                                <template x-if="cfg.ip_hosts === null">
+                                                    <button type="button" class="btn-secondary btn-sm" @click="loadConfig(selected, true)" :disabled="cfgLoading">Baca IP ONU (±15 detik)</button>
+                                                </template>
+                                                <template x-for="h in (cfg.ip_hosts || [])" :key="'h' + h.id">
+                                                    <div class="py-0.5"><span class="font-mono" x-text="h.ip"></span> <span class="text-surface-500" x-text="'/ ' + h.mask + ' · gw ' + h.gateway + ' · ' + h.mac"></span></div>
+                                                </template>
+                                                <p x-show="cfg.ip_hosts && !cfg.ip_hosts.length" class="text-surface-500">Tidak ada IP host.</p>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            @endif
                             <div class="space-y-2 p-5">
                                 <p class="text-xs font-semibold uppercase tracking-wide text-surface-500">Aksi</p>
                                 <button type="button" class="btn-secondary w-full justify-start" @click="copy(selected.sn)"><x-icon name="document" class="w-4 h-4" /> Salin MAC/SN</button>
@@ -317,9 +429,11 @@
 
     @push('scripts')
     <script>
+        // Tulis T-CONT/GEM ONU ZTE (rute khusus administrator)
+        const ZTE_WRITE_URL = @js(route('olts.onus.zte-config', [$olt, $port], false));
         function onuPortManager() {
             return {
-                onus: [], caps: null, loading: false, busy: false, error: '', descError: '', selected: null,
+                onus: [], caps: null, loading: false, busy: false, error: '', descError: '', selected: null, cfg: null, cfgLoading: false, cfgError: '', cfgProfiles: { tcont: [], traffic: [], vlans: [] }, cfgBusy: false, cfgMsg: '', cfgMsgOk: false,
                 infoForm: { name: '', description: '' },
                 allowOpen: false, pending: [], pendingLoading: false, pendingError: '', allowForm: { mac: '', name: '', description: '' }, allowMsg: '', allowOk: false,
                 q: '', filter: 'all', sort: 'onu_id', dir: 1,
@@ -368,7 +482,34 @@
                 signalClass(s) { return s === null ? 'text-surface-400' : (s < -27 ? 'text-rose-600 dark:text-rose-400' : (s < -24 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')); },
                 signalBar(s) { return s < -27 ? 'bg-rose-500' : (s < -24 ? 'bg-amber-500' : 'bg-emerald-500'); },
                 signalPct(s) { return Math.max(5, Math.min(100, ((s + 35) / 27) * 100)); },
-                openDetail(o) { this.selected = o; this.infoForm = { name: o.name || '', description: o.description || '' }; },
+                openDetail(o) {
+                    this.selected = o; this.infoForm = { name: o.name || '', description: o.description || '' };
+                    this.cfg = null; this.cfgError = ''; this.cfgMsg = '';
+                    @if(str_contains(strtoupper((string) $olt->olt_type), 'ZTE')) this.loadConfig(o, false); @endif
+                },
+                zteWrite(params, question) {
+                    const o = this.selected;
+                    if (!o || !confirm(question)) return;
+                    this.cfgBusy = true; this.cfgMsg = '';
+                    fetch(ZTE_WRITE_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                        body: JSON.stringify(Object.assign({ index: o.index, sn: o.sn }, params)),
+                    })
+                        .then(r => r.json().then(d => ({ ok: r.ok && d.success, d })))
+                        .then(({ ok, d }) => { this.cfgMsgOk = ok; this.cfgMsg = d.message || (d.errors ? Object.values(d.errors).flat()[0] : 'Gagal'); })
+                        .catch(e => { this.cfgMsgOk = false; this.cfgMsg = e.message; })
+                        .finally(() => { this.cfgBusy = false; setTimeout(() => { if (this.selected === o) this.loadConfig(o, false); }, 1500); });
+                },
+                loadConfig(o, withIp) {
+                    this.cfgLoading = true; this.cfgError = '';
+                    const url = @js(route('olts.onus.config', [$olt, $port], false)) + '?index=' + encodeURIComponent(o.index) + (withIp ? '&ip=1' : '');
+                    fetch(url, { headers: { 'Accept': 'application/json' } })
+                        .then(r => r.json())
+                        .then(d => { if (this.selected !== o) return; if (!d.success) throw new Error(d.message || 'Gagal membaca konfigurasi'); this.cfg = d.config; this.cfgProfiles = d.profiles || this.cfgProfiles; })
+                        .catch(e => { if (this.selected === o) this.cfgError = e.message; })
+                        .finally(() => { this.cfgLoading = false; });
+                },
                 post(url, body) {
                     return fetch(url, {
                         method: 'POST',
