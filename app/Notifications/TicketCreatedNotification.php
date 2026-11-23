@@ -18,6 +18,25 @@ class TicketCreatedNotification extends Notification implements ShouldBroadcast
         $this->ticket = $ticket;
     }
 
+    /**
+     * Kirim notifikasi tiket dengan mengganti notifikasi lama yang BELUM DIBACA untuk tiket yang sama milik
+     * penerima itu — supaya balasan beruntun tidak memenuhi lonceng dengan baris dobel. Yang sudah dibaca
+     * tetap tersimpan sebagai riwayat.
+     *
+     * @param  iterable<\App\Models\User>|\App\Models\User  $users
+     */
+    public static function sendReplacingUnread($users, $ticket): void
+    {
+        $users = $users instanceof \Illuminate\Database\Eloquent\Model ? collect([$users]) : collect($users);
+        foreach ($users as $user) {
+            $user->unreadNotifications()
+                ->where('type', static::class)
+                ->where('data->ticket_id', $ticket->id)
+                ->delete();
+        }
+        \Illuminate\Support\Facades\Notification::send($users, new static($ticket));
+    }
+
     public function via($notifiable)
     {
         return ['database', 'broadcast'];

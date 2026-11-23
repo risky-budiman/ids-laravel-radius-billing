@@ -44,6 +44,8 @@ Ikon **lonceng** di kanan atas menampilkan notifikasi yang ditujukan kepada Anda
 |---|---|
 | **Tiket baru** | Administrator, admin & teknisi yang aktif |
 | **Balasan pelanggan** pada tiket | Teknisi yang ditugaskan; bila belum ditugaskan, administrator/admin/teknisi aktif |
+
+Balasan beruntun pada tiket yang sama tidak menumpuk: notifikasi lama tiket itu yang **belum dibaca** diganti dengan yang terbaru (yang sudah dibaca tetap tersimpan).
 | **Purchase order baru** | Administrator, admin & kasir yang aktif |
 
 - Panel dibagi **Hari ini / Kemarin / 7 hari terakhir / Lebih lama**, dengan tab **Semua** dan **Belum dibaca**. Klik notifikasi untuk membukanya (otomatis ditandai dibaca); arahkan kursor untuk **tandai dibaca** atau **hapus**.

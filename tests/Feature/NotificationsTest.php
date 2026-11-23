@@ -123,4 +123,27 @@ class NotificationsTest extends TestCase
         // Panel lonceng di navbar menautkan ke halaman ini
         $this->get(route('dashboard'))->assertOk()->assertSee(route('notifications.index'), false)->assertSee('notificationBell(', false);
     }
+
+    public function test_customer_replies_replace_unread_ticket_notification_instead_of_stacking(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $tech = $this->staff('teknisi');
+        $customer = \App\Models\Customer::factory()->create(['phone' => null]);
+        $ticket = \App\Models\Ticket::create(['customer_id' => $customer->id, 'type' => 'gangguan', 'status' => 'open',
+            'priority' => 'medium', 'subject' => 'Internet mati', 'description' => 'LOS merah', 'assigned_to' => $tech->id]);
+        $tech->notifications()->delete();   // notifikasi tiket baru tidak relevan di sini
+
+        foreach (['Halo?', 'Masih mati', 'Tolong cepat'] as $msg) {
+            \App\Models\TicketReply::create(['ticket_id' => $ticket->id, 'user_id' => null, 'message' => $msg]);
+        }
+
+        // Dulu 3 baris "Balasan pelanggan" untuk tiket yang sama; kini 1 (yang terbaru)
+        $this->assertSame(1, $tech->unreadNotifications()->count());
+
+        // Yang sudah dibaca tetap tersimpan sebagai riwayat
+        $tech->unreadNotifications()->update(['read_at' => now()]);
+        \App\Models\TicketReply::create(['ticket_id' => $ticket->id, 'user_id' => null, 'message' => 'Halo lagi']);
+        $this->assertSame(2, $tech->notifications()->count());
+        $this->assertSame(1, $tech->unreadNotifications()->count());
+    }
 }

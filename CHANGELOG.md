@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.4] - 2026-11-24
+
+### Perbaikan
+- **notifications:** Customer replies no longer stack duplicate ticket notifications
+
 ## [v1.9.3] - 2026-11-24
 
 ### Peningkatan

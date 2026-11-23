@@ -70,16 +70,14 @@ class TicketReply extends Model
                 // Also notify assigned technician via database notification if assigned, otherwise notify all staff
                 if ($ticket->assigned_to && $ticket->assignee) {
                     try {
-                        $ticket->assignee->notify(new \App\Notifications\TicketCreatedNotification($ticket));
+                        \App\Notifications\TicketCreatedNotification::sendReplacingUnread($ticket->assignee, $ticket);
                     } catch (\Throwable $e) {
                         \Illuminate\Support\Facades\Log::error('Failed to notify assignee for ticket #' . $ticket->id . ': ' . $e->getMessage());
                     }
                 } else {
                     try {
                         $staff = \App\Models\User::whereIn('role', ['administrator', 'admin', 'teknisi'])->where('is_active', true)->get();
-                        foreach ($staff as $admin) {
-                            $admin->notify(new \App\Notifications\TicketCreatedNotification($ticket));
-                        }
+                        \App\Notifications\TicketCreatedNotification::sendReplacingUnread($staff, $ticket);
                     } catch (\Throwable $e) {
                         \Illuminate\Support\Facades\Log::error('Failed to send TicketCreatedNotification (reply) to staff for ticket #' . $ticket->id . ': ' . $e->getMessage());
                     }
