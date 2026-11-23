@@ -42,11 +42,11 @@ Saat **Catat Pengeluaran**, pilih akun **rincian** (5101 dst.), bukan akun induk
 | Biaya admin rekening bulanan | 5107 Beban Admin Bank |
 | Biaya transfer antarbank | 5108 Beban Transfer Bank |
 | Biaya payment gateway | 5109 Beban Payment Gateway |
-| Ongkos kirim & belanja material habis pakai (kabel, konektor, aksesoris) | *Belanja Material & Aksesoris* (mis. 5116) — **barang stok gudang** dicatat lewat Purchase Order, bukan pengeluaran |
-| Kwitansi, materai (non-kontrak), ATK, cetak/fotokopi | *Beban Administrasi & ATK* — buat di Bagan Akun bila belum ada (mis. 5119, induk 5000) |
-| WhatsApp Business, langganan aplikasi/software, domain & hosting | *Beban Langganan Software* — buat bila belum ada (mis. 5120, induk 5000) |
+| Ongkos kirim & belanja material habis pakai (kabel, konektor, aksesoris) | 5116 Belanja Material & Aksesoris — **barang stok gudang** dicatat lewat Purchase Order, bukan pengeluaran |
+| Kwitansi, materai (non-kontrak), ATK, cetak/fotokopi | 5119 Beban Administrasi & ATK |
+| WhatsApp Business, langganan aplikasi/software, domain & hosting | 5120 Beban Langganan Software |
 
-Tidak diinput manual (dijurnal otomatis): komisi mitra (5110), komisi sales (5111), penyusutan (5201). Tidak yakin → tanyakan penanggung jawab keuangan sebelum menyimpan; salah akun bisa dibetulkan lewat **Edit transaksi**.
+Akun 5116, 5119 & 5120 tersedia bawaan (ditambahkan migrasi bila belum ada akun beban sejenis; di server yang kodenya sudah terpakai akun lain, dipakai kode kosong berikutnya 5112–5199 — cek namanya di Bagan Akun). Tidak diinput manual (dijurnal otomatis): komisi mitra (5110), komisi sales (5111), penyusutan (5201). Tidak yakin → tanyakan penanggung jawab keuangan sebelum menyimpan; salah akun bisa dibetulkan lewat **Edit transaksi**.
 
 **Review mingguan:** buka Jurnal Umum dengan filter akun *5000 – BEBAN / PENGELUARAN* (kosongkan tanggal) — hasilnya harus kosong. Dashboard dan laporan Laba Rugi juga menampilkan peringatan kuning bila akun induk masih berisi transaksi.
 
@@ -65,6 +65,8 @@ Fitur opsional (`docs/billing.md` › Fitur Opsional): denda ditambahkan lewat j
 Jurnal manual dibuat di **Jurnal Umum** untuk transaksi lain (penyesuaian, biaya yang tidak lewat Kas & Bank).
 
 ## Kas & Bank
+
+Pembayaran tunai tanpa rekening dipilih masuk ke rekening **KAS TUNAI**, yang ditautkan ke **1101 Kas Tunai**. Sebelum v1.9.9 rekening ini dibuat tanpa tautan akun sehingga jurnalnya jatuh ke cadangan **1102 Bank BCA** (kas tercatat sebagai saldo bank); update menautkan KAS TUNAI yang belum bertaut ke 1101 tanpa mengubah jurnal lama — minta tim keuangan memeriksa saldo 1102 vs mutasi rekening BCA. Rekening lain yang belum bertaut akun juga jatuh ke 1102: tautkan lewat pengaturan rekening.
 
 - **Kas & Bank**: saldo per rekening; catat pemasukan, pengeluaran & transfer. Kasir menyetor kas yang diterima lewat **Setoran Kasir**.
 - **Rekening Koran**: mutasi & saldo berjalan per rekening (ekspor Excel).

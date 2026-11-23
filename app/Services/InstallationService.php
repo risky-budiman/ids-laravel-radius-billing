@@ -94,8 +94,7 @@ class InstallationService
 
         if (in_array($method, ['cash', 'transfer'], true)) {
             if ($method === 'cash' && ! $bankAccountId) {
-                $bankAccountId = BankAccount::firstOrCreate(['bank_name' => 'KAS TUNAI'],
-                    ['account_name' => 'Kas Kantor Utama', 'type' => 'cash', 'is_active' => true])->id;
+                $bankAccountId = BankAccount::defaultCash()->id;
             }
             app(InvoiceService::class)->markAsPaid($invoice, $bankAccountId);
             $invoice->update(['payment_method' => $method]);

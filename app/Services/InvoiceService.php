@@ -88,11 +88,7 @@ class InvoiceService
 
             // 1. Record to Treasury
             if (!$bankAccountId) {
-                $cashAccount = BankAccount::firstOrCreate(
-                    ['bank_name' => 'KAS TUNAI'],
-                    ['account_name' => 'Kas Kantor Utama', 'type' => 'cash', 'is_active' => true]
-                );
-                $bankAccountId = $cashAccount->id;
+                $bankAccountId = BankAccount::defaultCash()->id;
             }
 
             $bankTx = new BankTransaction([

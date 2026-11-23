@@ -154,8 +154,7 @@ class CustomerActivationService
             if (! $invoiceMode && $customer->installation_fee > 0 && in_array($method, ['cash', 'transfer'], true)) {
                 $accountId = $data['bank_account_id'] ?? null;
                 if ($method === 'cash' && ! $accountId) {
-                    $accountId = BankAccount::firstOrCreate(['bank_name' => 'KAS TUNAI'],
-                        ['account_name' => 'Kas Kantor Utama', 'type' => 'cash', 'is_active' => true])->id;
+                    $accountId = BankAccount::defaultCash()->id;
                 }
                 if ($accountId) {
                     BankTransaction::create([
