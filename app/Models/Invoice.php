@@ -68,6 +68,32 @@ class Invoice extends Model
         return $this->hasMany(self::class, 'merged_into_invoice_id');
     }
 
+    /** Label status untuk tampilan & API (aplikasi lama cukup membaca ini tanpa mengenal semua status). */
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->status === 'paid' => 'Lunas',
+            $this->status === 'written_off' => 'Dihapus buku',
+            $this->status === self::STATUS_MERGED => 'Digabung',
+            $this->due_date && $this->due_date->lt(now()->startOfDay()) => 'Terlambat',
+            default => 'Belum bayar',
+        };
+    }
+
+    /** Field tambahan untuk API (denda, tunggakan gabungan, invoice penampung). */
+    public function apiExtras(): array
+    {
+        return [
+            'status_label' => $this->statusLabel(),
+            'late_fee' => (float) $this->late_fee,
+            'carried_over_amount' => (float) $this->carried_over_amount,
+            'merged_into' => $this->merged_into_invoice_id ? [
+                'id' => $this->merged_into_invoice_id,
+                'invoice_number' => $this->mergedInto?->invoice_number,
+            ] : null,
+        ];
+    }
+
     /** Nominal tagihan milik invoice ini sendiri (tanpa tunggakan gabungan). */
     public function ownAmount(): float
     {

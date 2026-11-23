@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.9.6] - 2026-11-24
+
+### Perbaikan
+- **api:** Handle merged invoices in the mobile apps
+
 ## [v1.9.5] - 2026-11-24
 
 ### Peningkatan

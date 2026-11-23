@@ -18,9 +18,14 @@ class InvoiceController extends Controller
 
         if ($request->has('status')) {
             $query->where('status', $request->status);
+        } else {
+            // Tunggakan yang sudah digabung (fitur Gabung invoice) sudah terwakili di invoice penampungnya;
+            // jangan tampil lagi sebagai tagihan terpisah
+            $query->where('status', '!=', \App\Models\Invoice::STATUS_MERGED);
         }
 
-        $invoices = $query->orderBy('created_at', 'desc')->get();
+        $invoices = $query->with('mergedInto:id,invoice_number')->orderBy('created_at', 'desc')->get()
+            ->map(fn ($inv) => array_merge($inv->toArray(), $inv->apiExtras()));
 
         return response()->json([
             'invoices' => $invoices
@@ -30,7 +35,7 @@ class InvoiceController extends Controller
     public function show(Request $request, $id)
     {
         $customer = $request->user();
-        $invoice = $customer->invoices()->findOrFail($id);
+        $invoice = $customer->invoices()->with('mergedInto:id,invoice_number')->findOrFail($id);
 
         // Get active gateways so client can choose
         $activeGateways = Gateway::where('type', 'payment')
@@ -44,7 +49,7 @@ class InvoiceController extends Controller
             });
 
         return response()->json([
-            'invoice' => $invoice,
+            'invoice' => array_merge($invoice->toArray(), $invoice->apiExtras()),
             'active_gateways' => $activeGateways
         ]);
     }
@@ -56,6 +61,13 @@ class InvoiceController extends Controller
         ]);
 
         $customer = $request->user();
+        $merged = $customer->invoices()->where('status', \App\Models\Invoice::STATUS_MERGED)->with('mergedInto')->find($id);
+        if ($merged) {
+            return response()->json([
+                'message' => 'Tagihan ini sudah digabung ke ' . ($merged->mergedInto?->invoice_number ?? 'tagihan berikutnya') . '. Silakan bayar tagihan tersebut.',
+                'merged_into' => $merged->apiExtras()['merged_into'],
+            ], 422);
+        }
         $invoice = $customer->invoices()->where('status', 'unpaid')->findOrFail($id);
 
         try {

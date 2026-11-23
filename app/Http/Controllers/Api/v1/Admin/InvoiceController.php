@@ -33,7 +33,7 @@ class InvoiceController extends Controller
         ];
 
         // 2. Query invoices
-        $query = Invoice::with(['customer.package', 'tax'])->orderBy('created_at', 'desc');
+        $query = Invoice::with(['customer.package', 'tax', 'mergedInto:id,invoice_number'])->orderBy('created_at', 'desc');
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -88,7 +88,7 @@ class InvoiceController extends Controller
                 'payment_method' => $inv->payment_method,
                 'payment_url' => $inv->payment_url,
                 'created_at' => $inv->created_at ? $inv->created_at->toIso8601String() : null,
-            ];
+            ] + $inv->apiExtras();
         });
 
         return response()->json([
@@ -108,7 +108,7 @@ class InvoiceController extends Controller
      */
     public function show($id)
     {
-        $invoice = Invoice::with(['customer.package', 'tax'])->findOrFail($id);
+        $invoice = Invoice::with(['customer.package', 'tax', 'mergedInto:id,invoice_number'])->findOrFail($id);
         $isOverdue = $invoice->status === 'unpaid' && $invoice->due_date && $invoice->due_date < now();
 
         return response()->json([
@@ -132,6 +132,7 @@ class InvoiceController extends Controller
                 'payment_url' => $invoice->payment_url,
                 'payment_token' => $invoice->payment_token,
                 'notes' => $invoice->notes,
+                ...$invoice->apiExtras(),
                 'customer' => $invoice->customer ? [
                     'id' => $invoice->customer->id,
                     'name' => $invoice->customer->name,
@@ -230,6 +231,13 @@ class InvoiceController extends Controller
                 'message' => 'Tagihan ini sudah berstatus Lunas.',
             ], 422);
         }
+        // Sama dengan web: tunggakan yang sudah digabung dibayar lewat invoice penampungnya
+        if ($invoice->status === Invoice::STATUS_MERGED) {
+            return response()->json([
+                'message' => "Tagihan ini sudah digabung ke {$invoice->mergedInto?->invoice_number}. Tandai lunas invoice tersebut.",
+                'merged_into' => $invoice->apiExtras()['merged_into'],
+            ], 422);
+        }
 
         // Jalur yang sama dengan web & webhook: mutasi kas/bank, jurnal, aktivasi booster,
         // reaktivasi pelanggan, komisi mitra & sales.
@@ -253,7 +261,7 @@ class InvoiceController extends Controller
             'bank_account_id' => 'nullable|integer|exists:bank_accounts,id',
         ]);
 
-        $invoices = Invoice::whereIn('id', $request->input('ids'))->where('status', '!=', 'paid')->get();
+        $invoices = Invoice::whereIn('id', $request->input('ids'))->whereNotIn('status', ['paid', Invoice::STATUS_MERGED])->get();
         $count = 0;
 
         foreach ($invoices as $invoice) {

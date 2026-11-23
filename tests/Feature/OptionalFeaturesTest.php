@@ -298,4 +298,33 @@ class OptionalFeaturesTest extends TestCase
         $this->assertTrue(OptionalFeatures::enabled(OptionalFeatures::MERGE_INVOICE));
         $this->post(route('settings.features.update', 'tidak-ada'), ['enabled' => 1])->assertNotFound();
     }
+
+    public function test_mobile_apis_handle_merged_invoices(): void
+    {
+        OptionalFeatures::setEnabled(OptionalFeatures::MERGE_INVOICE, true);
+        Carbon::setTestNow('2026-12-01 00:05:00');
+        $c = $this->customer(['billing_next_date' => '2026-12-01', 'billing_due_date' => '2026-12-20']);
+        $old = $this->invoice($c, ['due_date' => '2026-11-20']);
+        $this->generate($c);
+        $new = Invoice::where('customer_id', $c->id)->whereKeyNot($old->id)->firstOrFail();
+
+        // Aplikasi pelanggan: tunggakan tergabung tidak tampil dobel; bayar diarahkan ke invoice penampung
+        $headers = ['Authorization' => 'Bearer ' . $c->createToken('t')->plainTextToken];
+        $list = $this->withHeaders($headers)->getJson('/api/v1/customer/invoices')->assertOk();
+        $this->assertSame([$new->id], collect($list->json('invoices'))->pluck('id')->all());
+        $this->assertSame(100000.0, (float) $list->json('invoices.0.carried_over_amount'));
+        $this->withHeaders($headers)->getJson("/api/v1/customer/invoices/{$old->id}")->assertOk()
+            ->assertJsonPath('invoice.status_label', 'Digabung')
+            ->assertJsonPath('invoice.merged_into.invoice_number', $new->invoice_number);
+        $this->withHeaders($headers)->postJson("/api/v1/customer/invoices/{$old->id}/pay", ['gateway' => 'midtrans'])
+            ->assertStatus(422)->assertJsonPath('merged_into.id', $new->id);
+
+        // Aplikasi admin: info gabungan & tidak bisa ditandai lunas terpisah
+        \Laravel\Sanctum\Sanctum::actingAs(User::factory()->create(['role' => 'administrator', 'is_active' => true]));
+        $this->getJson("/api/v1/admin/invoices/{$old->id}")->assertOk()
+            ->assertJsonPath('invoice.status', 'merged')->assertJsonPath('invoice.merged_into.id', $new->id);
+        $this->postJson("/api/v1/admin/invoices/{$old->id}/pay")->assertStatus(422);
+        $this->assertSame('merged', $old->fresh()->status);
+        $this->postJson('/api/v1/admin/invoices/bulk-mark-paid', ['ids' => [$old->id]])->assertOk()->assertJsonPath('processed', 0);
+    }
 }

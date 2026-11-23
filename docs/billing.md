@@ -73,6 +73,8 @@ Administrator/admin dapat menghapusbukukan invoice macet (wajib alasan). Karena 
 | **Stop tagihan isolir** | Invoice periode tertentu tidak diterbitkan bila pelanggan **terisolir sejak sebelum periode itu dimulai**; jadwal tetap maju. | Pelanggan yang diisolir di tengah periode tetap ditagih untuk pemakaiannya. Prabayar *renewal* tidak terpengaruh. Tercatat di Log Aktivitas (`billing_skipped_suspended`). |
 | **Kunci sesi** | Setelah admin **Kick** / **Force close** di Pengguna Online (web & aplikasi), login PPPoE pelanggan ditolak selama *N* menit (1–1440). | Lihat `docs/network.md` › Kunci sesi. |
 
+**Aplikasi mobile (API):** daftar tagihan pelanggan tidak menampilkan invoice berstatus Digabung (sudah terwakili di invoice penampungnya); membayar invoice Digabung dijawab 422 dengan `merged_into`. API admin menolak *tandai lunas* invoice Digabung (lunas massal melewatinya). Detail invoice di kedua API memuat `status_label`, `late_fee`, `carried_over_amount` dan `merged_into`.
+
 Cek dulu dampaknya dengan `php artisan app:process-billing --dry-run` (menampilkan invoice yang akan didenda tanpa mengubah data).
 
 ## PPN
