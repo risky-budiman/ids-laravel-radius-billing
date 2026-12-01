@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.12.1] - 2026-12-02
+
+### Perbaikan
+- Supplier edit page, supplier delete guard, invoice "terbilang"
+
 ## [v1.12.0] - 2026-12-02
 
 ### Fitur baru

@@ -27,6 +27,8 @@ Sumber pembayaran dipilih saat barang masuk:
 
 **Pesanan Pembelian (PO)**: daftar barang, jumlah & harga per pemasok; saat diterima, stok bertambah lewat jalur Barang Masuk yang sama.
 
+**Pemasok**: tambah lewat tombol *Tambah Pemasok*, ubah lewat *Ubah* (nama, kontak, alamat, aktif/nonaktif). Pemasok yang sudah dipakai di barang masuk atau PO tidak bisa dihapus — nonaktifkan saja agar riwayatnya tetap utuh.
+
 ## Barang Keluar & Pemasangan
 
 - **Wizard aktivasi** mengeluarkan modem & material ke pelanggan: modem tetap milik perusahaan dan pindah dari Persediaan ke *Peralatan Jaringan terpasang*; material habis pakai dibebankan (akun 5105).

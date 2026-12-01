@@ -693,33 +693,31 @@ class AccountingService
     }
 
     /**
-     * Convert numeric amount to Indonesian words
+     * Angka → kata (terbilang), mis. 1250000 → "satu juta dua ratus lima puluh ribu". Bagian sen diabaikan.
+     * Hasil tanpa spasi di awal/ganda, sehingga ucfirst() di invoice benar-benar membuat huruf kapital.
      */
-    public static function terbilang($nilai) {
-        $nilai = abs($nilai);
-        $huruf = array("", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas");
-        $temp = "";
-        if ($nilai < 12) {
-            $temp = " ". $huruf[$nilai];
-        } else if ($nilai <20) {
-            $temp = self::terbilang($nilai - 10). " belas";
-        } else if ($nilai < 100) {
-            $temp = self::terbilang($nilai/10)." puluh". self::terbilang($nilai % 10);
-        } else if ($nilai < 200) {
-            $temp = " seratus" . self::terbilang($nilai - 100);
-        } else if ($nilai < 1000) {
-            $temp = self::terbilang($nilai/100) . " ratus" . self::terbilang($nilai % 100);
-        } else if ($nilai < 2000) {
-            $temp = " seribu" . self::terbilang($nilai - 1000);
-        } else if ($nilai < 1000000) {
-            $temp = self::terbilang($nilai/1000) . " ribu" . self::terbilang($nilai % 1000);
-        } else if ($nilai < 1000000000) {
-            $temp = self::terbilang($nilai/1000000) . " juta" . self::terbilang($nilai % 1000000);
-        } else if ($nilai < 1000000000000) {
-            $temp = self::terbilang($nilai/1000000000) . " milyar" . self::terbilang(fmod($nilai,1000000000));
-        } else if ($nilai < 1000000000000000) {
-            $temp = self::terbilang($nilai/1000000000000) . " trilyun" . self::terbilang(fmod($nilai,1000000000000));
-        }     
-        return $temp;
+    public static function terbilang($nilai): string
+    {
+        $n = (int) floor(abs((float) $nilai));
+
+        return $n === 0 ? 'nol' : trim(preg_replace('/\s+/', ' ', self::terbilangWords($n)));
+    }
+
+    private static function terbilangWords(int $n): string
+    {
+        $huruf = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+
+        return match (true) {
+            $n < 12 => ' ' . $huruf[$n],
+            $n < 20 => self::terbilangWords($n - 10) . ' belas',
+            $n < 100 => self::terbilangWords(intdiv($n, 10)) . ' puluh' . self::terbilangWords($n % 10),
+            $n < 200 => ' seratus' . self::terbilangWords($n - 100),
+            $n < 1000 => self::terbilangWords(intdiv($n, 100)) . ' ratus' . self::terbilangWords($n % 100),
+            $n < 2000 => ' seribu' . self::terbilangWords($n - 1000),
+            $n < 1000000 => self::terbilangWords(intdiv($n, 1000)) . ' ribu' . self::terbilangWords($n % 1000),
+            $n < 1000000000 => self::terbilangWords(intdiv($n, 1000000)) . ' juta' . self::terbilangWords($n % 1000000),
+            $n < 1000000000000 => self::terbilangWords(intdiv($n, 1000000000)) . ' milyar' . self::terbilangWords($n % 1000000000),
+            default => self::terbilangWords(intdiv($n, 1000000000000)) . ' trilyun' . self::terbilangWords($n % 1000000000000),
+        };
     }
 }

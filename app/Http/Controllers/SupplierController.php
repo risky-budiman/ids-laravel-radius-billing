@@ -13,9 +13,10 @@ class SupplierController extends Controller
         return view('inventory.suppliers.index', compact('suppliers'));
     }
 
+    /** Tambah pemasok lewat modal di halaman daftar (dulu rute ini error 500: view create tidak ada). */
     public function create()
     {
-        return view('inventory.suppliers.create');
+        return redirect()->route('suppliers.index');
     }
 
     public function store(Request $request)
@@ -52,14 +53,21 @@ class SupplierController extends Controller
             'address' => 'nullable|string',
             'is_active' => 'boolean'
         ]);
+        $validated['is_active'] = $request->boolean('is_active');
 
         $supplier->update($validated);
-        return redirect()->route('suppliers.index')->with('success', 'Supplier updated successfully.');
+        return redirect()->route('suppliers.index')->with('success', 'Pemasok diperbarui.');
     }
 
     public function destroy(Supplier $supplier)
     {
+        // Pemasok yang punya riwayat barang masuk / PO tidak dihapus (riwayat jadi tanpa pemasok) — nonaktifkan saja
+        $used = \Illuminate\Support\Facades\DB::table('inventory_movements')->where('supplier_id', $supplier->id)->count()
+            + \Illuminate\Support\Facades\DB::table('purchase_orders')->where('supplier_id', $supplier->id)->count();
+        if ($used > 0) {
+            return redirect()->route('suppliers.index')->with('error', "Pemasok {$supplier->name} sudah dipakai di {$used} transaksi barang masuk / PO. Nonaktifkan lewat Ubah, jangan dihapus.");
+        }
         $supplier->delete();
-        return redirect()->route('suppliers.index')->with('success', 'Supplier deleted.');
+        return redirect()->route('suppliers.index')->with('success', 'Pemasok dihapus.');
     }
 }

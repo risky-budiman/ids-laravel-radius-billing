@@ -15,6 +15,11 @@
             {{ session('success') }}
         </div>
     @endif
+    @if(session('error'))
+        <div class="mb-4 px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl font-medium dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-300">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <div class="card overflow-hidden">
         <div class="overflow-x-auto">
@@ -55,8 +60,8 @@
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center space-x-3">
-                                    <button class="text-indigo-600 hover:text-indigo-800 text-xs font-bold">Ubah</button>
-                                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Delete this supplier?')">
+                                    <a href="{{ route('suppliers.edit', $supplier) }}" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold">Ubah</a>
+                                    <form action="{{ route('suppliers.destroy', $supplier) }}" method="POST" onsubmit="return confirm('Hapus pemasok ini?')">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-bold">Hapus</button>
                                     </form>
