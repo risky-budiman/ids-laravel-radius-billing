@@ -72,6 +72,7 @@ Jurnal manual dibuat di **Jurnal Umum** untuk transaksi lain (penyesuaian, biaya
 Pembayaran tunai tanpa rekening dipilih masuk ke rekening **KAS TUNAI**, yang ditautkan ke **1101 Kas Tunai**. Sebelum v1.9.9 rekening ini dibuat tanpa tautan akun sehingga jurnalnya jatuh ke cadangan **1102 Bank BCA** (kas tercatat sebagai saldo bank); update menautkan KAS TUNAI yang belum bertaut ke 1101 tanpa mengubah jurnal lama — minta tim keuangan memeriksa saldo 1102 vs mutasi rekening BCA. Rekening lain yang belum bertaut akun juga jatuh ke 1102: tautkan lewat pengaturan rekening.
 
 - **Kas & Bank**: saldo per rekening; catat pemasukan, pengeluaran & transfer. Kasir menyetor kas yang diterima lewat **Setoran Kasir**.
+- Transaksi di periode yang sudah **tutup buku** tidak bisa diedit/dihapus (termasuk memindahkan tanggalnya ke periode itu). Untuk memperbaiki akunnya: buka periode di **Tutup Buku**, edit transaksinya, lalu tutup kembali.
 - **Rekening Koran**: mutasi & saldo berjalan per rekening (ekspor Excel).
 - **Mutasi Bank (Moota)**: transfer masuk dari bank dicocokkan ke invoice — nomor invoice di berita transfer, atau nominal yang unik, atau nominal sama + kode/nama pelanggan yang hanya cocok ke satu invoice. Bila ragu, mutasi **menunggu dicocokkan manual**; setiap mutasi hanya dipakai sekali.
 

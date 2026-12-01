@@ -256,6 +256,10 @@ class BankTransactionController extends Controller
             'chart_of_account_id' => ['nullable', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
         ]);
 
+        if ($locked = $this->lockedPeriodMessage($bankTransaction->transaction_date, $request->transaction_date)) {
+            return back()->withInput()->with('error', $locked);
+        }
+
         DB::transaction(function () use ($request, $bankTransaction) {
             // 1. Reverse old balance
             $bankTransaction->updateBalance(true);
@@ -304,6 +308,11 @@ class BankTransactionController extends Controller
             return back()->with('error', "Mutasi ini bagian dari pinjaman karyawan {$loanRef}. Tidak bisa diubah/dihapus di sini.");
         }
 
+        $related = $bankTransaction->related_transaction_id ? BankTransaction::find($bankTransaction->related_transaction_id) : null;
+        if ($locked = $this->lockedPeriodMessage($bankTransaction->transaction_date, $related?->transaction_date)) {
+            return back()->with('error', $locked);
+        }
+
         $accountName = $bankTransaction->bankAccount->bank_name;
         
         DB::transaction(function () use ($bankTransaction) {
@@ -319,5 +328,21 @@ class BankTransactionController extends Controller
         });
 
         return back()->with('success', "Transaksi pada rekening {$accountName} berhasil dihapus dan saldo telah dikoreksi.");
+    }
+
+    /**
+     * Transaksi di periode yang sudah tutup buku tidak boleh diubah/dihapus: jurnalnya tidak bisa dibuat ulang di periode
+     * terkunci (dulu jurnal lama terhapus dan tidak terganti, sehingga laporan periode itu berubah diam-diam).
+     */
+    private function lockedPeriodMessage(...$dates): ?string
+    {
+        foreach (array_filter($dates) as $date) {
+            if (is_accounting_locked($date)) {
+                return 'Periode ' . \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('F Y') . ' sudah tutup buku. '
+                    . 'Buka periode itu dulu di Akuntansi › Tutup Buku, ubah transaksinya, lalu tutup kembali.';
+            }
+        }
+
+        return null;
     }
 }

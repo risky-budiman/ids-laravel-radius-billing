@@ -13,8 +13,17 @@ if (!function_exists('is_accounting_locked')) {
             return false;
         }
 
+        // Cache per instance aplikasi & maks. 60 detik: queue worker / proses panjang tetap melihat tutup buku terbaru
         static $cachedPeriods = [];
-        
+        static $cacheOwner = null;
+        static $cachedAt = 0;
+        $owner = spl_object_id(app());
+        if ($cacheOwner !== $owner || time() - $cachedAt > 60) {
+            $cachedPeriods = [];
+            $cacheOwner = $owner;
+            $cachedAt = time();
+        }
+
         try {
             $checkDate = \Carbon\Carbon::parse($date);
             $key = $checkDate->format('Y-m');

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.11.2] - 2026-12-01
+
+### Perbaikan
+- **finance:** Editing a bank transaction in a closed period lost its journal
+
 ## [v1.11.1] - 2026-12-01
 
 ### Perbaikan

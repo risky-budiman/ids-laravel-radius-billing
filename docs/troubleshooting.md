@@ -14,6 +14,13 @@ Berikut adalah daftar masalah yang sering ditemui dan langkah-langkah cepat untu
 ## 3. Laporan Keuangan Tidak Seimbang (Balance)
 - **Cek Jurnal Manual**: Periksa apakah ada input jurnal manual yang tidak berpasangan (debit/kredit tidak sama).
 - **Cek Saldo Awal**: Pastikan saldo awal saat pertama kali setup sudah benar.
+- **Jurnal Kas & Bank hilang** (log: `Attempted to record bank transaction journal in locked period: TRX-…`): sebelum v1.11.2, mengedit transaksi di periode tutup buku menghapus jurnal lamanya tanpa membuat yang baru, sehingga beban/pendapatan & mutasi akun bank transaksi itu hilang dari laporan. Pulihkan dengan data transaksi saat ini (akun yang sudah dipilih) di periode aslinya:
+  ```bash
+  php artisan finance:rejournal --from-log            # laporan: ID dari log, status jurnalnya
+  php artisan finance:rejournal --from-log --apply    # buat ulang yang hilang (tidak menggandakan yang sudah ada)
+  php artisan finance:rejournal 657 1149 --apply      # atau sebutkan ID-nya
+  ```
+  Setelah itu cek ulang Laba Rugi periode terkait; ringkasan tutup buku yang tersimpan (laba, total aset) tidak ikut berubah — tutup ulang periodenya bila perlu.
 
 ## 4. Halaman Blank atau Error 500
 - **Cek Log Aplikasi**: Lihat di menu **System Logs** atau cek file `storage/logs/system.log`.
