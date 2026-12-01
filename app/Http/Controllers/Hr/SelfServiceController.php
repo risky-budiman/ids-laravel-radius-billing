@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Storage;
 /** Halaman karyawan sendiri: absen masuk/pulang, riwayat absensi, cuti/izin, lembur dan slip gaji. */
 class SelfServiceController extends Controller
 {
+    use NormalizesTimes;
+
     public function attendance(Request $request, AttendanceService $service)
     {
         $user = $request->user();
@@ -110,9 +112,10 @@ class SelfServiceController extends Controller
 
     public function storeOvertime(Request $request, LeaveService $service)
     {
+        $this->normalizeTimes($request, ['start_time', 'end_time']);
         $data = $request->validate([
             'date' => 'required|date', 'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i', 'reason' => 'required|string|max:1000',
-        ]);
+        ], $this->timeMessages(), $this->timeAttributes());
         try {
             $service->submitOvertime($request->user(), $data);
         } catch (HrException $e) {

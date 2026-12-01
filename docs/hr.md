@@ -80,7 +80,7 @@ Perhitungan (Pengaturan HR):
 | Komisi sales | Saldo komisi yang belum dicairkan (bila diaktifkan). |
 | Potongan terlambat | Per kali atau per menit × nominal (bawaan: tidak dipotong). |
 | Potongan alpa / izin tidak dibayar | (gaji pokok + tunjangan tetap) ÷ hari kerja × jumlah hari. |
-| BPJS karyawan | Kesehatan 1% (batas upah Rp12 jt), JHT 2%, JP 1% (batas upah JP). |
+| BPJS karyawan | Kesehatan 1% (batas upah Rp12 jt), JHT 2%, JP 1% (batas upah JP Rp11.086.300 sejak iuran Maret 2026; naik tiap Maret — ubah di Pengaturan HR). |
 | BPJS perusahaan | Kesehatan 4%, JHT 3,7%, JP 2%, JKK 0,24%, JKM 0,3% — dicatat di slip sebagai "ditanggung perusahaan". |
 | PPh 21 | Lihat di bawah. |
 | Potongan tetap (mis. cicilan kasbon) | Dari komponen potongan di Data Karyawan. |
@@ -124,6 +124,10 @@ Akun jurnal dibuat otomatis saat update (dipakai akun sejenis yang sudah ada): *
 **Kepegawaian › Slip Gaji** (atau aplikasi) menampilkan slip setelah gaji disetujui: kehadiran, pendapatan, potongan, gaji bersih dan BPJS yang ditanggung perusahaan. Tombol **Cetak / simpan PDF** memakai fitur cetak browser.
 
 ## API Aplikasi Admin Portal
+
+Di aplikasi Android menu **Absensi & Cuti** (semua role internal; CS & HR langsung membuka menu ini): tab *Absen* (tombol Absen Masuk/Pulang membuka kamera selfie lalu mengambil lokasi GPS — izinkan lokasi & kamera), *Cuti & Izin* (bisa memotret lampiran), *Lembur*, *Slip Gaji*, dan *Persetujuan* khusus HR. Lokasi diambil dari GPS bawaan HP (tanpa Google Play Services); lokasi palsu ditolak server.
+
+Jam boleh diketik `08:00`, `08.00` atau `8:00` (form web & aplikasi diseragamkan ke JJ:MM).
 
 Semua di bawah `/api/v1/admin/hr` dengan token staf (bukan mitra):
 

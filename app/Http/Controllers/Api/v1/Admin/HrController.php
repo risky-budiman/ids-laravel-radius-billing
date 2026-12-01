@@ -24,6 +24,8 @@ use Illuminate\Http\Request;
  */
 class HrController extends Controller
 {
+    use \App\Http\Controllers\Hr\NormalizesTimes;
+
     /** Ringkasan untuk layar utama absensi aplikasi. */
     public function me(Request $request, AttendanceService $attendance, LeaveService $leaves): JsonResponse
     {
@@ -124,7 +126,9 @@ class HrController extends Controller
 
     public function storeOvertime(Request $request, LeaveService $service): JsonResponse
     {
-        $data = $request->validate(['date' => 'required|date', 'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i', 'reason' => 'required|string|max:1000']);
+        $this->normalizeTimes($request, ['start_time', 'end_time']);
+        $data = $request->validate(['date' => 'required|date', 'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i', 'reason' => 'required|string|max:1000'],
+            $this->timeMessages(), $this->timeAttributes());
 
         return $this->attempt(fn () => response()->json(['message' => 'Pengajuan lembur terkirim.', 'data' => $this->overtimeJson($service->submitOvertime($request->user(), $data))], 201));
     }

@@ -32,7 +32,7 @@ class HrSettings
         'hr_bpjs_jht_employee' => '2',
         'hr_bpjs_jp_company' => '2',
         'hr_bpjs_jp_employee' => '1',
-        'hr_bpjs_jp_cap' => '10547400',
+        'hr_bpjs_jp_cap' => '11086300',   // berlaku iuran Maret 2026 (surat BPJS TK B/1226/022026)
         'hr_bpjs_jkk' => '0.24',
         'hr_bpjs_jkm' => '0.3',
         // PPh 21

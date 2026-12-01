@@ -327,4 +327,31 @@ class HrModuleTest extends TestCase
         $this->assertEquals(4000000, $kasir->fresh()->employee->base_salary);
         $this->assertCount(1, $kasir->fresh()->employee->components);
     }
+
+    public function test_time_inputs_accept_seconds_dots_and_single_digit_hours(): void
+    {
+        $this->employee($this->tech);
+        $this->actingAs($this->hr);
+
+        // Jadwal: "08:00:00" (detik dari browser) & "17.30" (format Indonesia)
+        $this->put(route('hr.settings.schedules.update', $this->schedule), ['name' => 'Kantor', 'check_in' => '08:00:00', 'check_out' => '17.30',
+            'late_tolerance' => 10, 'work_days' => [1, 2, 3, 4, 5]])->assertSessionHasNoErrors();
+        $this->assertSame(['08:00', '17:30'], [substr($this->schedule->fresh()->check_in, 0, 5), substr($this->schedule->fresh()->check_out, 0, 5)]);
+
+        // Koreksi manual: "8.15" & "17:05:00"
+        $this->post(route('hr.attendance.save'), ['user_id' => $this->tech->id, 'date' => '2026-11-30', 'status' => 'present',
+            'check_in' => '8.15', 'check_out' => '17:05:00', 'note' => 'Lupa absen'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $row = Attendance::where('user_id', $this->tech->id)->firstOrFail();
+        $this->assertSame('08:15', $row->check_in_at->format('H:i'));
+        $this->assertSame(15, $row->late_minutes);   // melewati toleransi 10 menit → telat dihitung penuh
+
+        // Format yang memang salah tetap ditolak dengan pesan jelas
+        $this->post(route('hr.attendance.save'), ['user_id' => $this->tech->id, 'date' => '2026-11-30', 'status' => 'present',
+            'check_in' => '25:99', 'note' => 'x'])->assertSessionHasErrors(['check_in' => 'Jam masuk harus berformat JJ:MM, mis. 08:00.']);
+
+        // Lembur dari aplikasi: "17.00" – "19.00"
+        Sanctum::actingAs($this->tech);
+        $this->postJson('/api/v1/admin/hr/overtime', ['date' => '2026-11-30', 'start_time' => '17.00', 'end_time' => '19:00:00', 'reason' => 'Gangguan'])
+            ->assertCreated()->assertJsonPath('data.minutes', 120);
+    }
 }

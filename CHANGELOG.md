@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.10.1] - 2026-12-01
+
+### Perbaikan
+- **hr:** Accept 08:00:00 / 08.00 / 8:00 time input and 2026 JP wage cap
+
 ## [v1.10.0] - 2026-12-01
 
 ### Fitur baru

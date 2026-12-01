@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 /** Rekap absensi untuk HR: harian (siapa hadir/terlambat/belum absen) dan bulanan per karyawan + koreksi manual. */
 class AttendanceController extends Controller
 {
+    use NormalizesTimes;
+
     public function index(Request $request, WorkCalendar $calendar)
     {
         $view = $request->get('view') === 'month' ? 'month' : 'day';
@@ -89,11 +91,12 @@ class AttendanceController extends Controller
 
     public function save(Request $request, AttendanceService $service)
     {
+        $this->normalizeTimes($request, ['check_in', 'check_out']);
         $data = $request->validate([
             'user_id' => 'required|exists:users,id', 'date' => 'required|date|before_or_equal:today',
             'status' => ['required', Rule::in(array_keys(Attendance::STATUS_LABELS))],
             'check_in' => 'nullable|date_format:H:i', 'check_out' => 'nullable|date_format:H:i', 'note' => 'required|string|max:500',
-        ]);
+        ], $this->timeMessages(), $this->timeAttributes());
         try {
             $service->saveManual($request->user(), User::findOrFail($data['user_id']), $data['date'], $data);
         } catch (HrException $e) {

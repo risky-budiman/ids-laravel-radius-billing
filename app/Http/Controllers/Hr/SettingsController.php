@@ -17,6 +17,8 @@ use Illuminate\Validation\Rule;
 /** Pengaturan Kepegawaian: aturan absensi & potongan, BPJS, PPh 21, akun jurnal, jadwal, lokasi kantor, jenis cuti, komponen gaji, hari libur. */
 class SettingsController extends Controller
 {
+    use NormalizesTimes;
+
     public function index(Request $request)
     {
         $year = (int) $request->get('year', now()->year);
@@ -67,10 +69,11 @@ class SettingsController extends Controller
     // ---- Jadwal kerja
     public function saveSchedule(Request $request, ?WorkSchedule $schedule = null)
     {
+        $this->normalizeTimes($request, ['check_in', 'check_out']);
         $data = $request->validate([
             'name' => 'required|string|max:100', 'check_in' => 'required|date_format:H:i', 'check_out' => 'required|date_format:H:i',
             'late_tolerance' => 'required|integer|min:0|max:240', 'work_days' => 'required|array|min:1', 'work_days.*' => 'integer|between:1,7',
-        ]);
+        ], $this->timeMessages() + ['work_days.required' => 'Pilih minimal satu hari kerja.'], $this->timeAttributes());
         $data['work_days'] = array_values(array_unique(array_map('intval', $data['work_days'])));
         $schedule && $schedule->exists ? $schedule->update($data) : WorkSchedule::create($data);
 
