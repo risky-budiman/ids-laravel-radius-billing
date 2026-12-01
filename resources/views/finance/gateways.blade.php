@@ -16,6 +16,7 @@
                     <div class="card-body">
                         <p class="text-xs text-surface-500">{{ $s['name'] }}</p>
                         <p class="text-lg font-semibold">{{ rupiah($s['balance']) }}</p>
+                        <p class="text-xs text-surface-500">{{ $s['unsettled'] }} pembayaran belum dicairkan</p>
                         <p class="text-xs text-surface-500">Biaya bulan ini {{ rupiah($s['fees_month']) }}@if($s['no_rule']) · <span class="text-amber-600">{{ $s['no_rule'] }} transaksi tanpa tarif</span>@endif</p>
                     </div>
                 </a>
@@ -63,6 +64,17 @@
                         <p class="help-text mt-1">Saldo gateway berkurang sebesar diterima + biaya; biaya masuk 5109. Dana settlement yang terbaca Moota (keterangan memuat {{ $current['name'] }}) dicatat otomatis bila rekeningnya sudah dipetakan di bawah.</p></div>
                 </form>
             </div>
+        </div>
+
+        {{-- Impor laporan payout --}}
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">Impor Laporan Payout {{ $current['name'] }}</h3></div>
+            <form method="POST" action="{{ route('gateways.import') }}" enctype="multipart/form-data" class="card-body flex flex-wrap items-end gap-3 text-sm">
+                @csrf <input type="hidden" name="provider" value="{{ $provider }}">
+                <div><label class="label">File laporan (CSV / Excel)</label><input type="file" name="file" accept=".csv,.txt,.xlsx,.xls" class="input" required></div>
+                <button class="btn-secondary">Unggah & pratinjau</button>
+                <p class="help-text w-full">Unduh Laporan Payout/Settlement dari dashboard {{ $current['name'] }}. Biaya estimasi dari tarif diganti biaya asli per transaksi, dan payout bisa dicatat sekaligus — tidak perlu menghitung.</p>
+            </form>
         </div>
 
         {{-- Tarif --}}

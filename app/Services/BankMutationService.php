@@ -53,6 +53,28 @@ class BankMutationService
                 return $mutation;
             }
 
+            // Payout gateway dikenali dari NOMINAL: sama persis dengan total bersih pembayaran gateway yang belum dicairkan
+            // (tanpa harus ada kata MIDTRANS di keterangan). Rekening harus sudah dipetakan (moota_bank_id).
+            $mapped = $mutation->bank_id ? BankAccount::where('moota_bank_id', $mutation->bank_id)->first() : null;
+            $ledger = app(\App\Services\Finance\GatewayLedgerService::class);
+            if ($mapped && ! preg_match('/INV[-\s]?\w/i', $description)) {
+                foreach (array_keys(\App\Services\Finance\GatewayLedgerService::PROVIDERS) as $gwKey) {
+                    $rows = $ledger->matchPayout($gwKey, $amount);
+                    $keyword = \App\Services\Finance\GatewayLedgerService::providerInText($description) === $gwKey;
+                    $invoiceSameAmount = Invoice::where('status', 'unpaid')->where('amount', $amount)->exists();
+                    if ($rows && ($keyword || ! $invoiceSameAmount)) {
+                        try {
+                            $ledger->withdraw($gwKey, $mapped, $amount, 0, ($mutation->mutation_at ?? now())->toDateString(), null, null, $mutation, $rows);
+                            $mutation->update(['status' => 'ignored', 'note' => 'Payout ' . strtoupper($gwKey) . " ({$rows->count()} pembayaran) dicatat sebagai tarik saldo ke {$mapped->bank_name}."]);
+
+                            return $mutation;
+                        } catch (\Throwable $e) {
+                            Log::warning('Payout gateway gagal dicatat: ' . $e->getMessage());
+                        }
+                    }
+                }
+            }
+
             // Dana settlement dari payment gateway (mis. "MIDTRANS ..."): bukan pembayaran invoice, tetapi tarik saldo gateway
             if ($gw = \App\Services\Finance\GatewayLedgerService::providerInText($description)) {
                 $bank = $mutation->bank_id ? BankAccount::where('moota_bank_id', $mutation->bank_id)->first() : null;

@@ -106,7 +106,16 @@ class GatewayLedgerService
     {
         $rules = GatewayFeeRule::where('provider', $provider)->where('is_active', true)->get();
 
-        return ($method ? $rules->firstWhere('method', $method) : null) ?? $rules->firstWhere('method', '*');
+        if ($method) {
+            // mis. bank_transfer:bca → bank_transfer → *
+            foreach ([$method, explode(':', $method)[0]] as $m) {
+                if ($rule = $rules->firstWhere('method', $m)) {
+                    return $rule;
+                }
+            }
+        }
+
+        return $rules->firstWhere('method', '*');
     }
 
     /**
@@ -137,7 +146,7 @@ class GatewayLedgerService
     /**
      * Tarik saldo gateway ke rekening bank: $received masuk ke bank, $fee biaya tarik. Saldo gateway berkurang keduanya.
      */
-    public function withdraw(string $provider, BankAccount $to, float $received, float $fee, string $date, ?string $reference, ?User $by, ?BankMutation $mutation = null): GatewayTransaction
+    public function withdraw(string $provider, BankAccount $to, float $received, float $fee, string $date, ?string $reference, ?User $by, ?BankMutation $mutation = null, ?\Illuminate\Support\Collection $payments = null): GatewayTransaction
     {
         if ($received <= 0 || $fee < 0) {
             throw new \InvalidArgumentException('Nominal tidak valid.');
@@ -152,7 +161,7 @@ class GatewayLedgerService
             throw new \InvalidArgumentException("Penarikan dengan referensi {$ext} sudah dicatat.");
         }
 
-        return DB::transaction(function () use ($provider, $to, $received, $fee, $at, $ext, $by, $mutation, $gateway) {
+        return DB::transaction(function () use ($provider, $to, $received, $fee, $at, $ext, $by, $mutation, $gateway, $payments) {
             [$out] = BankTransaction::transfer($gateway, $to, $received, $at, "Tarik saldo {$this->label($provider)} ke {$to->bank_name}" . ($ext ? " ({$ext})" : ''),
                 "Settlement {$this->label($provider)}" . ($ext ? " ({$ext})" : ''), $by?->id, $ext);
             $row = GatewayTransaction::create(['provider' => $provider, 'type' => 'withdrawal', 'external_id' => $ext, 'amount' => $received,
@@ -162,6 +171,12 @@ class GatewayLedgerService
                 $trx = $this->expense($gateway, $fee, "Biaya tarik saldo {$this->label($provider)}" . ($ext ? " ({$ext})" : ''), $at, $by);
                 GatewayTransaction::create(['provider' => $provider, 'type' => 'withdrawal_fee', 'external_id' => $ext, 'amount' => $fee,
                     'bank_transaction_id' => $trx->id, 'occurred_at' => $at, 'created_by' => $by?->id]);
+            }
+            // Pembayaran yang ikut dicairkan: dari pencocokan nominal / laporan payout, atau dicari dari nominal form
+            $settled = $payments ?? $this->matchPayout($provider, $received + $fee);
+            if ($settled) {
+                GatewayTransaction::whereIn('id', $settled->pluck('id'))->update(['payout_id' => $row->id]);
+                $row->update(['note' => 'Ke ' . $to->bank_name . ' · ' . $settled->count() . ' pembayaran']);
             }
             ActivityLog::log('gateway_withdrawal', "Tarik saldo {$this->label($provider)} ke {$to->bank_name}: diterima Rp " . number_format($received, 0, ',', '.')
                 . ', biaya Rp ' . number_format($fee, 0, ',', '.'));
@@ -192,6 +207,76 @@ class GatewayLedgerService
 
         return GatewayTransaction::create(['provider' => $provider, 'type' => 'adjustment', 'amount' => -$diff, 'bank_transaction_id' => $trx->id,
             'occurred_at' => $at, 'created_by' => $by?->id, 'note' => $note]);
+    }
+
+    /** Nominal bersih satu pembayaran: gross − biaya (termasuk koreksi biaya dari laporan payout). */
+    public function netOf(GatewayTransaction $payment): float
+    {
+        $fees = GatewayTransaction::where('provider', $payment->provider)->where('external_id', $payment->external_id)
+            ->whereIn('type', ['fee', 'fee_adjustment'])->sum('amount');
+
+        return round($payment->amount - (float) $fees, 2);
+    }
+
+    /** Pembayaran yang belum ikut dicairkan, urut waktu. */
+    public function unsettled(string $provider): \Illuminate\Support\Collection
+    {
+        return GatewayTransaction::where('provider', $provider)->where('type', 'payment')->whereNull('payout_id')
+            ->orderBy('occurred_at')->orderBy('id')->limit(1000)->get();
+    }
+
+    /**
+     * Cari sekelompok pembayaran berurutan (belum dicairkan) yang total bersihnya PERSIS sama dengan nominal payout.
+     * Midtrans mencairkan per tanggal transaksi, jadi yang dicari adalah rentang berurutan; paling awal diutamakan.
+     */
+    public function matchPayout(string $provider, float $amount): ?\Illuminate\Support\Collection
+    {
+        $rows = $this->unsettled($provider)->values();
+        $nets = $rows->map(fn ($r) => $this->netOf($r))->all();
+        $n = count($nets);
+        for ($i = 0; $i < $n; $i++) {
+            $sum = 0.0;
+            for ($j = $i; $j < $n; $j++) {
+                $sum = round($sum + $nets[$j], 2);
+                if (abs($sum - $amount) < 0.5) {
+                    return $rows->slice($i, $j - $i + 1)->values();
+                }
+                if ($sum > $amount + 0.5) {
+                    break;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Ganti biaya estimasi (tarif) dengan biaya asli dari laporan payout. Selisih dicatat sekali per pembayaran
+     * (lebih → 5109 bertambah, kurang → 5109 berkurang). Mengembalikan selisih yang dicatat (0 bila sudah sama).
+     */
+    public function correctFee(GatewayTransaction $payment, float $actualFee, ?User $by): float
+    {
+        if (GatewayTransaction::where('provider', $payment->provider)->where('type', 'fee_adjustment')->where('external_id', $payment->external_id)->exists()) {
+            return 0.0;
+        }
+        $recorded = (float) GatewayTransaction::where('provider', $payment->provider)->where('external_id', $payment->external_id)->where('type', 'fee')->sum('amount');
+        $diff = round($actualFee - $recorded, 2);
+        if (abs($diff) < 1) {
+            return 0.0;
+        }
+
+        return DB::transaction(function () use ($payment, $diff, $by, $actualFee) {
+            $gateway = $this->account($payment->provider);
+            $trx = BankTransaction::create(['bank_account_id' => $gateway->id, 'chart_of_account_id' => ChartOfAccount::where('code', '5109')->value('id'),
+                'type' => $diff > 0 ? 'withdrawal' : 'deposit', 'amount' => abs($diff), 'transaction_date' => now(), 'status' => 'completed', 'created_by' => $by?->id,
+                'description' => "Koreksi biaya {$this->label($payment->provider)} {$payment->external_id}: asli Rp " . number_format($actualFee, 0, ',', '.')]);
+            GatewayTransaction::create(['provider' => $payment->provider, 'type' => 'fee_adjustment', 'external_id' => $payment->external_id,
+                'invoice_id' => $payment->invoice_id, 'payment_method' => $payment->payment_method, 'amount' => $diff, 'fee_source' => 'actual',
+                'bank_transaction_id' => $trx->id, 'occurred_at' => now(), 'created_by' => $by?->id, 'note' => 'Dari laporan payout']);
+            $payment->update(['fee_source' => 'actual', 'note' => null]);
+
+            return $diff;
+        });
     }
 
     /** Saldo asli Xendit lewat API (GET /balance). Null bila kunci belum diatur / gagal. */

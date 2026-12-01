@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.14.0] - 2026-12-02
+
+### Fitur baru
+- **finance:** Automatic gateway payout detection, payout report import, Midtrans rates
+
 ## [v1.13.2] - 2026-12-02
 
 ### Perbaikan

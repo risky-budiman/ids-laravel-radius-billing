@@ -364,6 +364,8 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             Route::post('gateways/withdraw', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'withdraw'])->name('gateways.withdraw');
             Route::post('gateways/adjust', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'adjust'])->name('gateways.adjust');
             Route::post('gateways/moota', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'mapMoota'])->name('gateways.moota');
+            Route::post('gateways/import', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'importPreview'])->name('gateways.import');
+            Route::post('gateways/import/apply', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'importApply'])->name('gateways.import.apply');
             Route::post('mutations/{mutation}/match', [\App\Http\Controllers\Finance\BankMutationController::class, 'match'])->name('bank-mutations.match');
             Route::post('mutations/{mutation}/ignore', [\App\Http\Controllers\Finance\BankMutationController::class, 'ignore'])->name('bank-mutations.ignore');
 
