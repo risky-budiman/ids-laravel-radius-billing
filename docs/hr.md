@@ -30,6 +30,7 @@ Bisa dari **aplikasi Admin Portal** atau web (**Kepegawaian › Absensi Saya**):
 - **Terlambat** = menit setelah jam masuk bila melewati toleransi (mis. masuk 08:20, jadwal 08:00, toleransi 10 → telat 20 menit). **Pulang cepat** dicatat bila absen pulang sebelum jam pulang.
 - Ditolak bila: lokasi tidak terbaca, akurasi GPS lebih buruk dari ±300 m, aplikasi melaporkan **lokasi palsu** (mock location), tanpa selfie (bila wajib), di luar radius (mode kantor), atau sudah absen.
 - Foto disimpan privat — hanya karyawan itu dan HR yang bisa membukanya.
+- **Shift malam**: jadwal yang jam pulangnya lebih awal dari jam masuk (mis. 22:00–06:00) dianggap pulang keesokan hari. Absen pulang setelah tengah malam menutup absensi tanggal masuk (maks. 20 jam), dan koreksi manual 22:00–06:10 dicatat pulang esok harinya.
 - **Alpa otomatis**: setiap hari pukul 23:55, karyawan aktif yang tidak absen & tidak cuti pada hari kerjanya ditandai *Alpa* (bisa dimatikan di Pengaturan HR). Manual: `php artisan hr:mark-absent --date=2026-12-01`.
 
 ## Cuti, Izin, Sakit & Dinas Luar
@@ -85,7 +86,7 @@ Perhitungan (Pengaturan HR):
 | PPh 21 | Lihat di bawah. |
 | Potongan tetap (mis. cicilan kasbon) | Dari komponen potongan di Data Karyawan. |
 
-Draf bisa diperiksa per karyawan (**Rincian**), ditambah **baris manual** (bonus, THR, kasbon, potongan lain) dan **Hitung ulang** kapan saja — baris manual tetap dipertahankan.
+Penggajian bulan berjalan menampilkan peringatan: hari hadir, alpa & tunjangan harian baru dihitung sampai hari itu — **Hitung ulang** setelah akhir bulan. Draf bisa diperiksa per karyawan (**Rincian**), ditambah **baris manual** (bonus, THR, kasbon, potongan lain) dan **Hitung ulang** kapan saja — baris manual tetap dipertahankan.
 
 ### PPh 21 (PP 58/2023)
 
@@ -113,6 +114,7 @@ Bawaan: **HR** menyusun draf; **Administrator** menyetujui & membayar (bisa dibe
 
    Karyawan mendapat notifikasi dan bisa melihat slipnya. Komisi sales yang ikut dibayar tercatat sebagai pencairan (saldo komisi berkurang).
 2. **Tandai dibayar** — pilih rekening & tanggal: jurnal `PAYROLL-PAY-YYYY-MM` (Dr Utang Gaji / Cr Kas-Bank) dan saldo rekening berkurang (mutasi "Pembayaran gaji"). Transfer ke tiap karyawan tetap dilakukan di bank — unduh **daftar transfer (CSV)** berisi nama, rekening & gaji bersih.
+   Pembayaran ditolak bila saldo rekening kurang dari total gaji bersih. Mutasi kas "Pembayaran gaji" terkunci — tidak bisa diubah/dihapus di Kas & Bank agar jurnal gaji tetap sama dengan saldo.
 3. Salah sebelum dibayar? **Kembalikan ke draf** — jurnal akrual & pencairan komisinya dihapus.
 
 Setoran BPJS & PPh 21 ke negara dicatat sebagai pengeluaran biasa di Kas & Bank dengan kategori akun Utang BPJS / Utang PPh 21.

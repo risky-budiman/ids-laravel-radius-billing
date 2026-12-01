@@ -354,4 +354,47 @@ class HrModuleTest extends TestCase
         $this->postJson('/api/v1/admin/hr/overtime', ['date' => '2026-11-30', 'start_time' => '17.00', 'end_time' => '19:00:00', 'reason' => 'Gangguan'])
             ->assertCreated()->assertJsonPath('data.minutes', 120);
     }
+
+    public function test_night_shift_checks_out_after_midnight(): void
+    {
+        $night = WorkSchedule::create(['name' => 'Shift malam', 'check_in' => '22:00', 'check_out' => '06:00', 'late_tolerance' => 10, 'work_days' => [1, 2, 3, 4, 5, 6, 7]]);
+        $this->employee($this->tech, ['work_schedule_id' => $night->id, 'attendance_mode' => 'anywhere']);
+        $this->actingAs($this->tech);
+
+        Carbon::setTestNow('2026-12-01 22:05:00');
+        $this->post(route('my-attendance.check-in'), ['lat' => -6.2, 'lng' => 106.8, 'photo' => self::PHOTO])->assertSessionHas('success');
+
+        // Lewat tengah malam: absen pulang menutup shift kemarin, bukan ditolak / membuka absen baru
+        Carbon::setTestNow('2026-12-02 05:30:00');
+        $this->get(route('my-attendance.index'))->assertSee('Absen pulang')->assertSee('Shift malam sejak');
+        $this->post(route('my-attendance.check-in'), ['lat' => -6.2, 'lng' => 106.8, 'photo' => self::PHOTO])->assertSessionHas('error');
+        $this->post(route('my-attendance.check-out'), ['lat' => -6.2, 'lng' => 106.8, 'photo' => self::PHOTO])->assertSessionHas('success');
+        $row = Attendance::where('user_id', $this->tech->id)->firstOrFail();
+        $this->assertSame('2026-12-01', $row->date->toDateString());
+        $this->assertSame(30, $row->early_minutes);   // jadwal pulang 06:00 keesokan hari
+        $this->assertSame(1, Attendance::count());
+
+        // Koreksi manual shift malam: pulang 06:10 = keesokan hari
+        $this->actingAs($this->hr)->post(route('hr.attendance.save'), ['user_id' => $this->tech->id, 'date' => '2026-11-30', 'status' => 'present',
+            'check_in' => '22:00', 'check_out' => '06:10', 'note' => 'Lupa absen'])->assertSessionHas('success');
+        $this->assertSame('2026-12-01 06:10', Attendance::where('user_id', $this->tech->id)->whereDate('date', '2026-11-30')->first()->check_out_at->format('Y-m-d H:i'));
+    }
+
+    public function test_payroll_payment_is_locked_and_needs_enough_balance(): void
+    {
+        $this->employee($this->tech);
+        $this->actingAs($this->admin)->post(route('hr.payroll.store'), ['period' => '2026-11']);
+        $run = PayrollRun::firstOrFail();
+        $this->post(route('hr.payroll.approve', $run))->assertSessionHas('success');
+        $bank = BankAccount::create(['bank_name' => 'KAS KECIL', 'account_name' => 'PT', 'account_number' => '2', 'type' => 'cash', 'balance' => 1000, 'is_active' => true]);
+
+        $this->post(route('hr.payroll.pay', $run), ['bank_account_id' => $bank->id, 'paid_at' => '2026-12-01'])->assertSessionHas('error');
+        $this->assertSame('approved', $run->fresh()->status);
+
+        $bank->update(['balance' => 100000000]);
+        $this->post(route('hr.payroll.pay', $run), ['bank_account_id' => $bank->id, 'paid_at' => '2026-12-01'])->assertSessionHas('success');
+        $trx = \App\Models\BankTransaction::findOrFail($run->fresh()->bank_transaction_id);
+        $this->delete(route('bank-transactions.destroy', $trx))->assertSessionHas('error');
+        $this->assertNotNull($trx->fresh());
+    }
 }

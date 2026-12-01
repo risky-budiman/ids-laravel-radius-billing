@@ -420,8 +420,13 @@ class PayrollService
             throw new HrException('Rekening ' . $bank->bank_name . ' belum terhubung ke akun COA.');
         }
 
-        return DB::transaction(function () use ($run, $bank, $date, $by, $acc, $bankCoa) {
-            $net = (float) $run->payslips()->sum('net_pay');
+        $net = (float) $run->payslips()->sum('net_pay');
+        if ((float) $bank->balance < $net) {
+            throw new HrException('Saldo ' . $bank->bank_name . ' (Rp ' . number_format((float) $bank->balance, 0, ',', '.') . ') tidak cukup untuk gaji bersih Rp '
+                . number_format($net, 0, ',', '.') . '. Pilih rekening lain atau catat dana masuk dulu.');
+        }
+
+        return DB::transaction(function () use ($run, $bank, $date, $by, $acc, $bankCoa, $net) {
             $trx = new BankTransaction([
                 'bank_account_id' => $bank->id, 'chart_of_account_id' => $acc['hr_acc_salary_payable'], 'type' => 'withdrawal', 'amount' => $net,
                 'reference_number' => 'PAYROLL-' . $run->period, 'description' => 'Pembayaran gaji ' . $run->label(),

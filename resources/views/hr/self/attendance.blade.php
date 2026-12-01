@@ -1,8 +1,9 @@
 @php
     use App\Models\Hr\Attendance;
     $schedule = $employee?->schedule;
-    $canIn = $employee && $employee->is_active && ! $today?->check_in_at && (! $today || in_array($today->status, ['absent', 'duty'], true));
-    $canOut = $today?->check_in_at && ! $today?->check_out_at;
+    $canOut = (bool) $open;
+    $canIn = ! $canOut && $employee && $employee->is_active && ! $today?->check_in_at && (! $today || in_array($today->status, ['absent', 'duty'], true));
+    $carry = $open && ! $open->date->isToday() ? $open : null;   // shift malam sejak kemarin
     $officeData = $offices->map(fn ($o) => ['name' => $o->name, 'lat' => $o->latitude, 'lng' => $o->longitude, 'radius' => $o->radius])->values();
 @endphp
 <x-app-layout>
@@ -30,6 +31,9 @@
                                 @if($today?->late_minutes)<span class="badge-warning ml-1">telat {{ $today->late_minutes }} mnt</span>@endif</dd></div>
                             <div><dt class="text-surface-500">Pulang</dt><dd class="font-medium">{{ $today?->check_out_at?->format('H:i') ?? '—' }}</dd></div>
                         </dl>
+                        @if($carry)
+                            <p class="text-sm">Shift malam sejak {{ $carry->date->locale('id')->translatedFormat('d M') }} pukul {{ $carry->check_in_at->format('H:i') }} — belum absen pulang.</p>
+                        @endif
                         @if($today && ! $today->check_in_at && ! in_array($today->status, ['absent', 'duty'], true))
                             <p class="text-sm"><span class="{{ Attendance::STATUS_TONES[$today->status] ?? 'badge-gray' }}">{{ $today->statusLabel() }}</span> hari ini — tidak perlu absen.</p>
                         @endif

@@ -32,6 +32,7 @@ class SelfServiceController extends Controller
         return view('hr.self.attendance', [
             'employee' => $user->employee?->load('schedule'),
             'today' => $service->today($user),
+            'open' => $service->openShift($user),
             'rows' => $rows,
             'month' => $month,
             'offices' => OfficeLocation::where('is_active', true)->get(),

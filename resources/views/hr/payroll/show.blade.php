@@ -12,6 +12,11 @@
 
     <div class="max-w-6xl space-y-6">
         @include('hr._flash')
+        @if($run->status === 'draft' && $run->month()->endOfMonth()->isFuture())
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                Bulan {{ $run->label() }} belum selesai: hari hadir, alpa, lembur & tunjangan per hari baru dihitung sampai hari ini. Klik <b>Hitung ulang</b> setelah akhir bulan sebelum menyetujui.
+            </div>
+        @endif
 
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="card"><div class="card-body"><p class="text-xs text-surface-500">Karyawan</p><p class="text-2xl font-semibold">{{ $run->payslips->count() }}</p></div></div>

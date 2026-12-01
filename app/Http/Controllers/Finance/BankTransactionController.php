@@ -222,6 +222,10 @@ class BankTransactionController extends Controller
             abort(403, 'Hanya Administrator yang diperbolehkan mengedit transaksi.');
         }
 
+        if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
+            return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
+        }
+
         $accounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
         $categories = ChartOfAccount::where('is_active', true)
             ->where(fn ($q) => $q->whereDoesntHave('children')->orWhere('id', $bankTransaction->chart_of_account_id))
@@ -284,6 +288,10 @@ class BankTransactionController extends Controller
         // Strict Authorization: Only Administrator
         if (!auth()->user()->isAdministrator()) {
             abort(403, 'Hanya Administrator yang diperbolehkan menghapus transaksi.');
+        }
+
+        if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
+            return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
         }
 
         $accountName = $bankTransaction->bankAccount->bank_name;

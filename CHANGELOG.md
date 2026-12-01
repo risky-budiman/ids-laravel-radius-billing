@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.10.2] - 2026-12-01
+
+### Perbaikan
+- **hr:** Night shifts, locked payroll payments and balance check
+
 ## [v1.10.1] - 2026-12-01
 
 ### Perbaikan

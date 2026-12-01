@@ -42,6 +42,39 @@ class AttendanceService
     }
 
     /**
+     * Absensi yang masih menunggu absen pulang: hari ini, atau — untuk jadwal shift malam (jam pulang lebih awal dari
+     * jam masuk, mis. 22:00–06:00) — absen masuk kemarin yang belum ditutup, paling lama 20 jam lalu.
+     */
+    public function openShift(User $user): ?Attendance
+    {
+        $today = $this->today($user);
+        if ($today?->check_in_at) {
+            return $today->check_out_at ? null : $today;
+        }
+        if (! $this->isOvernight($user->employee?->schedule)) {
+            return null;
+        }
+        $yesterday = Attendance::where('user_id', $user->id)->whereDate('date', now()->subDay()->toDateString())
+            ->whereNotNull('check_in_at')->whereNull('check_out_at')->first();
+
+        return $yesterday && $yesterday->check_in_at->gt(now()->subHours(20)) ? $yesterday : null;
+    }
+
+    /** Shift malam: jam pulang ≤ jam masuk (pulang keesokan harinya). */
+    public function isOvernight(?\App\Models\Hr\WorkSchedule $schedule): bool
+    {
+        return $schedule !== null && substr((string) $schedule->check_out, 0, 5) <= substr((string) $schedule->check_in, 0, 5);
+    }
+
+    /** Batas jam pulang terjadwal untuk absensi tanggal $date (hari berikutnya bila shift malam). */
+    private function scheduledEnd(\App\Models\Hr\WorkSchedule $schedule, CarbonImmutable $date): CarbonImmutable
+    {
+        $end = CarbonImmutable::parse($date->toDateString() . ' ' . $schedule->check_out);
+
+        return $this->isOvernight($schedule) ? $end->addDay() : $end;
+    }
+
+    /**
      * @param  array{lat: float|string|null, lng: float|string|null, accuracy?: int|float|string|null, mocked?: bool|string|null}  $loc
      */
     public function checkIn(User $user, array $loc, UploadedFile|string|null $photo, string $source): Attendance
@@ -56,6 +89,9 @@ class AttendanceService
             $row = Attendance::where('user_id', $user->id)->whereDate('date', $now->toDateString())->lockForUpdate()->first();
             if ($row?->check_in_at) {
                 throw new HrException('Anda sudah absen masuk hari ini pukul ' . $row->check_in_at->format('H:i') . '.');
+            }
+            if (! $row && $this->openShift($user)) {
+                throw new HrException('Shift malam Anda sejak kemarin belum ditutup. Absen pulang dulu.');
             }
             if ($row && ! in_array($row->status, ['absent', 'duty'], true)) {
                 throw new HrException('Hari ini Anda tercatat ' . $row->statusLabel() . '. Absen tidak diperlukan.');
@@ -89,18 +125,19 @@ class AttendanceService
         $this->checkGeofence($employee, $lat, $lng);
         $this->requirePhoto($photo);
 
-        $row = $this->today($user);
-        if (! $row?->check_in_at) {
-            throw new HrException('Anda belum absen masuk hari ini.');
-        }
-        if ($row->check_out_at) {
-            throw new HrException('Anda sudah absen pulang pukul ' . $row->check_out_at->format('H:i') . '.');
+        $row = $this->openShift($user);
+        if (! $row) {
+            $today = $this->today($user);
+            throw new HrException($today?->check_out_at
+                ? 'Anda sudah absen pulang pukul ' . $today->check_out_at->format('H:i') . '.'
+                : 'Anda belum absen masuk hari ini.');
         }
 
         $early = 0;
         $schedule = $employee->schedule;
-        if ($schedule && $this->calendar->isWorkDay($schedule, $now)) {
-            $end = CarbonImmutable::parse($now->toDateString() . ' ' . $schedule->check_out);
+        $shiftDate = $row->date->toImmutable();
+        if ($schedule && $this->calendar->isWorkDay($schedule, $shiftDate)) {
+            $end = $this->scheduledEnd($schedule, $shiftDate);
             $early = $now->lt($end) ? (int) ceil($now->diffInMinutes($end)) : 0;
         }
         $row->update([
@@ -122,19 +159,22 @@ class AttendanceService
 
         $in = ! empty($data['check_in']) ? CarbonImmutable::parse($date->toDateString() . ' ' . $data['check_in']) : null;
         $out = ! empty($data['check_out']) ? CarbonImmutable::parse($date->toDateString() . ' ' . $data['check_out']) : null;
-        if ($in && $out && $out->lt($in)) {
-            throw new HrException('Jam pulang tidak boleh lebih awal dari jam masuk.');
+        $schedule = $employee?->schedule;
+        if ($in && $out && $out->lte($in)) {
+            if (! $this->isOvernight($schedule)) {
+                throw new HrException('Jam pulang tidak boleh lebih awal dari jam masuk.');
+            }
+            $out = $out->addDay();   // shift malam: pulang keesokan harinya
         }
         $status = $data['status'];
         $late = $early = 0;
-        $schedule = $employee?->schedule;
         if (in_array($status, ['present', 'duty'], true) && $schedule && $this->calendar->isWorkDay($schedule, $date)) {
             if ($in) {
                 $diff = (int) floor(CarbonImmutable::parse($date->toDateString() . ' ' . $schedule->check_in)->diffInMinutes($in, false));
                 $late = $diff > (int) $schedule->late_tolerance ? $diff : 0;
             }
             if ($out) {
-                $end = CarbonImmutable::parse($date->toDateString() . ' ' . $schedule->check_out);
+                $end = $this->scheduledEnd($schedule, $date);
                 $early = $out->lt($end) ? (int) ceil($out->diffInMinutes($end)) : 0;
             }
         }

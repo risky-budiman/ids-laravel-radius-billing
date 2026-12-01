@@ -32,6 +32,7 @@ class HrController extends Controller
         $user = $request->user();
         $e = $user->employee?->load('schedule');
         $today = $attendance->today($user);
+        $open = $attendance->openShift($user);
         $types = LeaveType::where('is_active', true)->orderBy('id')->get();
 
         return response()->json(['data' => [
@@ -41,9 +42,10 @@ class HrController extends Controller
                 'schedule' => $e->schedule ? ['name' => $e->schedule->name, 'check_in' => substr($e->schedule->check_in, 0, 5),
                     'check_out' => substr($e->schedule->check_out, 0, 5), 'late_tolerance' => $e->schedule->late_tolerance, 'work_days' => $e->schedule->work_days] : null,
             ] : null,
-            'today' => $today ? $this->attendanceJson($today) : null,
-            'can_check_in' => $e && $e->is_active && ! $today?->check_in_at && (! $today || in_array($today->status, ['absent', 'duty'], true)),
-            'can_check_out' => (bool) ($today?->check_in_at && ! $today->check_out_at),
+            // Shift malam yang belum ditutup sejak kemarin ditampilkan sebagai "hari ini" sampai absen pulang
+            'today' => ($open ?? $today) ? $this->attendanceJson($open ?? $today) : null,
+            'can_check_in' => ! $open && $e && $e->is_active && ! $today?->check_in_at && (! $today || in_array($today->status, ['absent', 'duty'], true)),
+            'can_check_out' => (bool) $open,
             'selfie_required' => HrSettings::bool('hr_selfie_required'),
             'offices' => OfficeLocation::where('is_active', true)->get(['id', 'name', 'latitude', 'longitude', 'radius']),
             'leave_types' => $types->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'code' => $t->code, 'is_paid' => $t->is_paid,
