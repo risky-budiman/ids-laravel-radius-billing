@@ -8,9 +8,12 @@
         <div class="min-w-0 flex-1">
             <p class="font-semibold">Ada transaksi tercatat di akun induk ({{ $scope }})</p>
             <p class="mt-0.5 text-amber-700 dark:text-amber-300">
-                Akun induk hanya untuk pengelompokan. Pindahkan transaksi berikut ke akun rincian (edit transaksi
-                atau buat jurnal koreksi), lalu saldo akun induk harus 0.
+                Akun induk hanya untuk pengelompokan. Pindahkan transaksi berikut ke akun rincian
+                — sekaligus lewat <b>Pindahkan dari Akun Induk</b> (saran akun otomatis) — sampai saldo akun induk 0.
             </p>
+            @canroute('accounting.header-reclass')
+                <a href="{{ route('accounting.header-reclass') }}" class="mt-2 inline-flex btn-primary btn-sm">Pindahkan sekarang</a>
+            @endcanroute
             <ul class="mt-2 space-y-1">
                 @foreach($postings as $p)
                 <li class="flex flex-wrap items-center justify-between gap-x-3">

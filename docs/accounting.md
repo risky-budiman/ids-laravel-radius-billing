@@ -49,6 +49,8 @@ Saat **Catat Pengeluaran**, pilih akun **rincian** (5101 dst.), bukan akun induk
 
 Akun 5116, 5119 & 5120 tersedia bawaan (ditambahkan migrasi bila belum ada akun beban sejenis; di server yang kodenya sudah terpakai akun lain, dipakai kode kosong berikutnya 5112–5199 — cek namanya di Bagan Akun). Tidak diinput manual (dijurnal otomatis): komisi mitra (5110), komisi sales (5111), penyusutan (5201). Tidak yakin → tanyakan penanggung jawab keuangan sebelum menyimpan; salah akun bisa dibetulkan lewat **Edit transaksi**.
 
+**Memindahkan transaksi lama dari akun induk** (peringatan kuning "Ada transaksi tercatat di akun induk"): buka **Akuntansi › Pindahkan dari Akun Induk** (tombol *Pindahkan sekarang* di peringatan). Semua baris jurnal di akun induk Pendapatan/Beban tampil dalam satu tabel dengan **saran akun rincian** dari keterangannya (mengikuti tabel SOP di atas: BBM → 5105, listrik → 5103, ATK → 5119, dst.); periksa, pilih akun untuk baris tanpa saran, centang, lalu **Pindahkan yang dicentang**. Hanya akun baris jurnal yang berubah — nominal, tanggal dan total laba rugi/neraca tetap — sehingga baris di periode tutup buku juga boleh dipindah tanpa membuka periodenya; kategori transaksi Kas & Bank sumbernya ikut diperbarui dan semuanya tercatat di Log Aktivitas (`header_reclass`). Peringatan hilang begitu saldo akun induk Rp0.
+
 **Review mingguan:** buka Jurnal Umum dengan filter akun *5000 – BEBAN / PENGELUARAN* (kosongkan tanggal) — hasilnya harus kosong. Dashboard dan laporan Laba Rugi juga menampilkan peringatan kuning bila akun induk masih berisi transaksi.
 
 ### Pengakuan pendapatan saat invoice dibayar

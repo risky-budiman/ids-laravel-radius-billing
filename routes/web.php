@@ -527,6 +527,8 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     Route::post('/settings', [SettingController::class, 'update'])->middleware('role:administrator')->name('settings.update');
     // ACCOUNTING SYSTEM (Admin & Administrator Only)
     Route::middleware('role:admin,administrator')->prefix('accounting')->name('accounting.')->group(function () {
+        Route::get('header-reclass', [\App\Http\Controllers\Accounting\HeaderReclassController::class, 'index'])->name('header-reclass');
+        Route::post('header-reclass', [\App\Http\Controllers\Accounting\HeaderReclassController::class, 'apply'])->name('header-reclass.apply');
         Route::resource('coa', \App\Http\Controllers\Accounting\ChartOfAccountController::class)->only(['index', 'store', 'update', 'destroy']);
         
         Route::get('journals', [\App\Http\Controllers\Accounting\JournalController::class, 'index'])->name('journals.index');

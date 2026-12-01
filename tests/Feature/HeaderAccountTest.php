@@ -105,6 +105,49 @@ class HeaderAccountTest extends TestCase
         $this->assertSame(1_792_210.0, (float) $this->getJson('/api/v1/admin/accounting/profit-loss')->assertOk()->json('total_expense'));
     }
 
+    public function test_header_reclass_moves_lines_with_suggestions_even_in_closed_periods(): void
+    {
+        $admin = $this->admin();
+        \App\Models\AccountingPeriod::create(['month' => 9, 'year' => 2026, 'is_closed' => true, 'closed_at' => now()]);
+        $make = function (string $desc, float $amount, string $date) use ($admin) {
+            $GLOBALS['bypass_accounting_lock'] = true;   // data lama: dijurnal ke akun induk sebelum ada validasi
+            $t = \App\Models\BankTransaction::create(['bank_account_id' => $this->bank->id, 'chart_of_account_id' => $this->header->id, 'type' => 'withdrawal',
+                'amount' => $amount, 'description' => $desc, 'transaction_date' => $date, 'status' => 'completed', 'created_by' => $admin->id]);
+            unset($GLOBALS['bypass_accounting_lock']);
+
+            return $t;
+        };
+        $fuel = $make('Isi BBM pertalite teknisi', 150000, '2026-09-10');   // periode tutup buku
+        $misc = $make('Pembelian lain', 50000, now()->toDateString());
+        $atk = ChartOfAccount::where('code', '5119')->firstOrFail();
+
+        $this->actingAs($admin);
+        $before = (float) $this->get(route('dashboard'))->viewData('expense');
+        $this->get(route('dashboard'))->assertSee('Pindahkan sekarang');
+        $page = $this->get(route('accounting.header-reclass'))->assertOk()->assertSee('Isi BBM pertalite teknisi')->assertSee('tutup buku');
+        $lines = $page->viewData('lines');
+        $this->assertSame($this->leaf->id, $lines->firstWhere('trx.id', $fuel->id)['suggestion']);   // BBM → 5105
+        $this->assertNull($lines->firstWhere('trx.id', $misc->id)['suggestion']);
+
+        $fuelItem = $lines->firstWhere('trx.id', $fuel->id)['item'];
+        $miscItem = $lines->firstWhere('trx.id', $misc->id)['item'];
+        // Tujuan akun induk / bukan beban ditolak diam-diam; baris yang tidak dicentang tidak dipindah
+        $this->post(route('accounting.header-reclass.apply'), [
+            'move' => [$fuelItem->id => $this->leaf->id, $miscItem->id => $atk->id], 'pick' => [$fuelItem->id => 1],
+        ])->assertSessionHas('success');
+        $this->assertSame($this->leaf->id, $fuelItem->fresh()->account_id);
+        $this->assertSame($this->header->id, $miscItem->fresh()->account_id);
+        $this->assertSame($this->leaf->id, $fuel->fresh()->chart_of_account_id);
+
+        $this->post(route('accounting.header-reclass.apply'), ['move' => [$miscItem->id => $this->cash->id], 'pick' => [$miscItem->id => 1]])->assertSessionHas('error');
+        $this->post(route('accounting.header-reclass.apply'), ['move' => [$miscItem->id => $atk->id], 'pick' => [$miscItem->id => 1]])->assertSessionHas('success');
+
+        $dash = $this->get(route('dashboard'));
+        $dash->assertDontSee('Ada transaksi tercatat di akun induk');
+        $this->assertSame($before, (float) $dash->viewData('expense'));   // total beban tetap
+        $this->get(route('accounting.header-reclass'))->assertSee('Akun induk sudah bersih');
+    }
+
     public function test_no_warning_when_header_accounts_are_clean(): void
     {
         $this->actingAs($this->admin());

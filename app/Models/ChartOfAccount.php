@@ -73,6 +73,7 @@ class ChartOfAccount extends Model
                     : $a->journalItems->sum('credit') - $a->journalItems->sum('debit')),
                 'count' => $a->journalItems->count(),
             ])
+            ->filter(fn ($p) => abs($p['amount']) >= 0.5)
             ->values();
     }
 

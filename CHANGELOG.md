@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.12.0] - 2026-12-02
+
+### Fitur baru
+- **accounting:** Move journal lines off header accounts in bulk
+
 ## [v1.11.2] - 2026-12-01
 
 ### Perbaikan
