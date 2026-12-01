@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.role' => \App\Http\Middleware\AdminApiRole::class,
         ]);
 
+        // Header keamanan (clickjacking, nosniff, HSTS, izin kamera/lokasi) untuk semua respons
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // Staf yang rolenya wajib 2FA tetapi belum mengaktifkan: diarahkan ke Profil
         $middleware->appendToGroup('web', \App\Http\Middleware\EnsureTwoFactorEnabled::class);
 

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.14.1] - 2026-12-02
+
+### Keamanan
+- **security:** Send security headers; document Moota secret and nginx
+
 ## [v1.14.0] - 2026-12-02
 
 ### Fitur baru
