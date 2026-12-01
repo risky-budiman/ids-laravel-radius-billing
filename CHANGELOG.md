@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.11.1] - 2026-12-01
+
+### Perbaikan
+- **hr:** Prevent double loan deduction and settle loans when leaving
+
 ## [v1.11.0] - 2026-12-01
 
 ### Fitur baru

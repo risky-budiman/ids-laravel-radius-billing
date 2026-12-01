@@ -465,6 +465,44 @@ class HrModuleTest extends TestCase
         $this->actingAs($this->tech)->get(route('my-loans.index'))->assertOk()->assertSee('Rp 1.000.000');
     }
 
+    public function test_two_drafts_cannot_deduct_the_same_loan_twice_and_leaving_employee_settles(): void
+    {
+        $emp = $this->employee($this->tech, ['base_salary' => 5000000]);
+        $loans = app(\App\Services\Hr\LoanService::class);
+        $bank = BankAccount::create(['bank_name' => 'KAS', 'account_name' => 'PT', 'account_number' => '4', 'type' => 'cash', 'balance' => 10000000, 'is_active' => true]);
+        $loan = $loans->request($this->tech, 1500000, 3, 'Motor');
+        $loans->approve($this->hr, $loan, 1500000, 1000000, '2026-11');
+        $loans->disburse($loan->fresh(), $bank, '2026-11-01', $this->admin);
+        $this->actingAs($this->admin);
+
+        // Draf Nov & Des dibuat sebelum ada yang disetujui: Nov potong 1.000.000, Des juga hitung 1.000.000 (sisa saat itu 1.500.000)
+        $this->post(route('hr.payroll.store'), ['period' => '2026-11']);
+        $this->post(route('hr.payroll.store'), ['period' => '2026-12']);
+        [$nov, $dec] = [PayrollRun::where('period', '2026-11')->first(), PayrollRun::where('period', '2026-12')->first()];
+        $this->post(route('hr.payroll.approve', $nov))->assertSessionHas('success');
+        $this->assertEquals(500000, $loan->fresh()->remaining());
+
+        // Draf Des sudah basi (1.000.000 > sisa 500.000) → ditolak sampai dihitung ulang
+        $this->post(route('hr.payroll.approve', $dec))->assertSessionHas('error');
+        $this->assertSame('draft', $dec->fresh()->status);
+        $this->post(route('hr.payroll.regenerate', $dec));
+        $this->assertEquals(500000, $dec->payslips()->first()->items()->where('code', 'loan_' . $loan->id)->value('amount'));
+        $this->post(route('hr.payroll.approve', $dec))->assertSessionHas('success');
+        $this->assertSame('paid_off', $loan->fresh()->status);
+
+        // Karyawan berhenti di bulan berjalan: seluruh sisa ditagih di gaji terakhir walau cicilan lebih kecil
+        $loan2 = $loans->request($this->tech, 3000000, 6, 'Renovasi');
+        $loans->approve($this->hr, $loan2, 3000000, 500000, '2027-01');
+        $loans->disburse($loan2->fresh(), $bank, '2026-12-01', $this->admin);
+        $this->post(route('hr.payroll.reopen', $dec));
+        $emp->update(['end_date' => '2026-12-31']);
+        $this->get(route('hr.employees.edit', $this->tech))->assertSee('Masih ada pinjaman berjalan');
+        $this->post(route('hr.payroll.regenerate', $dec));
+        $item = $dec->payslips()->first()->items()->where('code', 'loan_' . $loan2->id)->first();
+        $this->assertEquals(3000000, $item->amount);
+        $this->assertStringContainsString('Pelunasan pinjaman', $item->label);
+    }
+
     public function test_loan_deduction_never_makes_net_pay_negative_and_api_flow(): void
     {
         $this->employee($this->tech, ['base_salary' => 600000]);

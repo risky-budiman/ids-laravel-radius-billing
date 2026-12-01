@@ -147,6 +147,8 @@ Lainnya:
 - Gaji yang **dikembalikan ke draf** membatalkan pembayaran dari gaji itu; pinjaman yang sempat lunas kembali berjalan.
 - Pembayaran tunai ditolak selama ada **draf** penggajian yang sudah memuat cicilan pinjaman itu (setujui atau hitung ulang drafnya dulu) agar tidak terpotong dua kali.
 - Mutasi kas pencairan & pembayaran pinjaman terkunci di Kas & Bank.
+- **Gaji tidak bisa disetujui** bila potongan pinjaman di drafnya melebihi sisa pinjaman saat ini (mis. draf bulan lain sudah disetujui lebih dulu) — klik **Hitung ulang** dulu, agar tidak terpotong dua kali.
+- **Karyawan berhenti kerja**: bila tanggal berhenti jatuh di bulan gaji itu, **seluruh sisa** pinjaman ditagih di gaji terakhir (sebatas gaji bersihnya, termasuk pinjaman yang ditunda/belum mulai); kekurangannya dicatat sebagai pembayaran tunai. Halaman Data Karyawan menampilkan peringatan bila masih ada pinjaman berjalan.
 - Pinjaman yang belum dicairkan bisa dibatalkan (karyawan saat masih menunggu; HR sampai sebelum pencairan).
 
 ## Slip Gaji Karyawan

@@ -178,30 +178,51 @@ class LoanService
      * Potongan cicilan untuk slip gaji bulan $period (draf). Nominal = min(cicilan, sisa); total dibatasi $maxTotal
      * (gaji bersih yang tersedia) agar gaji tidak minus.
      *
-     * @return array<int, array{loan: EmployeeLoan, amount: float, seq: int, remaining_after: float, reduced: bool}>
+     * Bulan terakhir bekerja ($settleAll): seluruh sisa ditagih sekaligus (tetap dibatasi gaji bersih).
+     *
+     * @return array<int, array{loan: EmployeeLoan, amount: float, seq: int, remaining_after: float, reduced: bool, settle: bool}>
      */
-    public function payrollDeductions(int $userId, string $period, float $maxTotal): array
+    public function payrollDeductions(int $userId, string $period, float $maxTotal, bool $settleAll = false): array
     {
         $out = [];
         $budget = max(0, $maxTotal);
-        $loans = EmployeeLoan::with('payments')->where('user_id', $userId)->where('status', 'active')->where('is_paused', false)
-            ->where('start_period', '<=', $period)->orderBy('disbursed_at')->orderBy('id')->get();
+        $loans = EmployeeLoan::with('payments')->where('user_id', $userId)->where('status', 'active')
+            ->when(! $settleAll, fn ($q) => $q->where('is_paused', false)->where('start_period', '<=', $period))
+            ->orderBy('disbursed_at')->orderBy('id')->get();
         foreach ($loans as $loan) {
             if ($loan->payments->where('method', 'payroll')->where('period', $period)->isNotEmpty()) {
                 continue;
             }
             $remaining = $loan->remaining();
-            $due = min($loan->installment, $remaining);
+            $due = $settleAll ? $remaining : min($loan->installment, $remaining);
             $amount = min($due, $budget);
             if ($amount <= 0) {
                 continue;
             }
             $budget -= $amount;
             $out[] = ['loan' => $loan, 'amount' => $amount, 'seq' => $loan->payments->where('method', 'payroll')->count() + 1,
-                'remaining_after' => $remaining - $amount, 'reduced' => $amount < $due];
+                'remaining_after' => $remaining - $amount, 'reduced' => $amount < $due, 'settle' => $settleAll];
         }
 
         return $out;
+    }
+
+    /**
+     * Sebelum gaji disetujui: potongan pinjaman di slip tidak boleh melebihi sisa pinjaman saat ini — mis. draf bulan
+     * lain disetujui lebih dulu atau ada pembayaran tunai setelah draf dihitung. Bila terjadi, draf harus dihitung ulang.
+     */
+    public function assertPayrollDeductionsValid(PayrollRun $run): void
+    {
+        $lines = \App\Models\Hr\PayslipItem::whereIn('payslip_id', $run->payslips()->pluck('id'))->where('type', 'deduction')
+            ->where('code', 'like', 'loan_%')->get()->groupBy('code');
+        foreach ($lines as $code => $items) {
+            $loan = EmployeeLoan::find((int) substr($code, 5));
+            $remaining = $loan && $loan->status === 'active' ? $loan->remaining() : 0;
+            if ($items->sum('amount') > $remaining + 0.01) {
+                throw new HrException('Potongan pinjaman ' . ($loan?->loan_number ?? $code) . ' di draf ini (Rp ' . number_format($items->sum('amount'), 0, ',', '.')
+                    . ') melebihi sisanya sekarang (Rp ' . number_format($remaining, 0, ',', '.') . '). Klik Hitung ulang dulu.');
+            }
+        }
     }
 
     /** Saat gaji disetujui: potongan cicilan di slip dicatat sebagai pembayaran (jurnalnya = jurnal gaji). */

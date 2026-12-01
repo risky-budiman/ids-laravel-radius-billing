@@ -10,6 +10,12 @@
     <form method="POST" action="{{ route('hr.employees.update', $user) }}" class="max-w-5xl space-y-6">
         @csrf @method('PUT')
         @include('hr._flash')
+        @if($activeLoans->isNotEmpty())
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                Masih ada pinjaman berjalan: @foreach($activeLoans as $l)<a href="{{ route('hr.loans.show', $l) }}" class="underline">{{ $l->loan_number }}</a> sisa {{ rupiah($l->remaining()) }}@if(! $loop->last), @endif @endforeach.
+                Bila diisi <b>tanggal berhenti</b>, seluruh sisa ditagih di gaji bulan terakhir (sebatas gaji bersihnya); kekurangannya dibayar tunai.
+            </div>
+        @endif
 
         <div class="card">
             <div class="card-header"><h3 class="card-title">Identitas & status kerja</h3></div>

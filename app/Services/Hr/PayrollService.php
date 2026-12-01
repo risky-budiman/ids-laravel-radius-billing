@@ -238,9 +238,11 @@ class PayrollService
         // ---- Cicilan pinjaman karyawan (setelah PPh; dibatasi gaji bersih yang tersisa agar tidak minus)
         $col = collect($items);
         $netSoFar = $col->where('type', 'earning')->sum('amount') - $col->where('type', 'deduction')->sum('amount');
-        foreach ($this->loans->payrollDeductions($e->user_id, $month->format('Y-m'), $netSoFar) as $d) {
-            $add('deduction', 'loan_' . $d['loan']->id, "Cicilan pinjaman {$d['loan']->loan_number} ke-{$d['seq']} (sisa setelah ini Rp "
-                . number_format($d['remaining_after'], 0, ',', '.') . ')' . ($d['reduced'] ? ' — dikurangi, gaji tidak cukup' : ''), $d['amount'], false);
+        // Bulan terakhir bekerja: seluruh sisa pinjaman ditagih (pelunasan saat berhenti)
+        $leaving = $e->end_date && $e->end_date->between($from, $to);
+        foreach ($this->loans->payrollDeductions($e->user_id, $month->format('Y-m'), $netSoFar, $leaving) as $d) {
+            $add('deduction', 'loan_' . $d['loan']->id, ($d['settle'] ? "Pelunasan pinjaman {$d['loan']->loan_number} (berhenti kerja)" : "Cicilan pinjaman {$d['loan']->loan_number} ke-{$d['seq']}")
+                . ' (sisa setelah ini Rp ' . number_format($d['remaining_after'], 0, ',', '.') . ')' . ($d['reduced'] ? ' — dikurangi, gaji tidak cukup' : ''), $d['amount'], false);
         }
 
         foreach ($co as $code => [$label, $amt]) {
@@ -346,6 +348,7 @@ class PayrollService
             throw new HrException('Periode akuntansi ' . $date->locale('id')->translatedFormat('F Y') . ' sudah ditutup. Buka tutup buku dulu.');
         }
         $acc = $this->accounts();
+        $this->loans->assertPayrollDeductionsValid($run);
 
         return DB::transaction(function () use ($run, $by, $date, $acc) {
             $items = $run->payslips->flatMap->items;

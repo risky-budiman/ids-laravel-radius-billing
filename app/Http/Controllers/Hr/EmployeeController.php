@@ -36,6 +36,7 @@ class EmployeeController extends Controller
             'schedules' => WorkSchedule::orderBy('name')->get(),
             'components' => PayrollComponent::where('is_active', true)->orderBy('type')->orderBy('name')->get(),
             'amounts' => $employee->exists ? $employee->components->pluck('pivot.amount', 'id') : collect(),
+            'activeLoans' => \App\Models\Hr\EmployeeLoan::with('payments')->where('user_id', $user->id)->where('status', 'active')->get(),
         ]);
     }
 
