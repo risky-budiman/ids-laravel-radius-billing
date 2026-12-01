@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.14.2] - 2026-12-02
+
+### Perbaikan
+- **errors:** Indonesian 405 page and 4xx/5xx fallbacks
+
 ## [v1.14.1] - 2026-12-02
 
 ### Keamanan

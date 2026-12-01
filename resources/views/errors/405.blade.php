@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '405')
+@section('title', 'Alamat ini tidak untuk dibuka langsung')
+@section('message', 'Alamat ini hanya menerima kiriman dari formulir aplikasi atau dari layanan lain (mis. webhook pembayaran), jadi tidak bisa dibuka lewat browser. Kembali ke halaman sebelumnya lalu ulangi dari tombol yang tersedia.')
+@section('icon', 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z')

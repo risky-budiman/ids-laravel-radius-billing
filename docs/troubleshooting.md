@@ -30,6 +30,7 @@ Berikut adalah daftar masalah yang sering ditemui dan langkah-langkah cepat untu
   Setelah itu cek ulang Laba Rugi periode terkait; ringkasan tutup buku yang tersimpan (laba, total aset) tidak ikut berubah — tutup ulang periodenya bila perlu.
 
 ## 4. Halaman Blank atau Error 500
+- **405 "Alamat ini tidak untuk dibuka langsung"**: alamat khusus POST (mis. `/webhooks/moota`, `/webhooks/midtrans`, `/admin/logout`) dibuka di browser — wajar, tidak ada yang rusak. Untuk mengecek webhook pakai `curl -X POST …` (lihat `docs/deploy.md`). Sebelum v1.14.2 muncul halaman Inggris "Oops! An Error Occurred".
 - **Cek Log Aplikasi**: Lihat di menu **System Logs** atau cek file `storage/logs/system.log`.
 - **Clear Cache**: Terkadang cache browser atau server perlu dibersihkan. Hubungi Admin IT untuk menjalankan `php artisan optimize:clear`.
 

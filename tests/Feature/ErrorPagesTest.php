@@ -18,6 +18,20 @@ class ErrorPagesTest extends TestCase
         $this->assertStringNotContainsString('cdn.tailwindcss.com', $res->getContent());
     }
 
+    public function test_405_page_is_indonesian_for_post_only_urls_opened_in_browser(): void
+    {
+        foreach (['/webhooks/moota', '/webhooks/midtrans', '/admin/logout'] as $url) {
+            $this->get($url)->assertStatus(405)->assertSee('Alamat ini tidak untuk dibuka langsung')->assertDontSee('Oops');
+        }
+        $this->getJson('/webhooks/moota')->assertStatus(405);   // klien API tetap mendapat JSON
+
+        // Kode lain tanpa halaman khusus memakai halaman cadangan 4xx / 5xx, bukan halaman bawaan Symfony
+        \Illuminate\Support\Facades\Route::middleware('web')->get('/__uji-413', fn () => abort(413));
+        \Illuminate\Support\Facades\Route::middleware('web')->get('/__uji-502', fn () => abort(502));
+        $this->get('/__uji-413')->assertStatus(413)->assertSee('terlalu besar')->assertDontSee('Oops');
+        $this->get('/__uji-502')->assertStatus(502)->assertSee('Layanan sedang bermasalah')->assertDontSee('Oops');
+    }
+
     public function test_database_error_on_page_load_shows_500_instead_of_redirect_loop(): void
     {
         \Illuminate\Support\Facades\Route::middleware('web')->get('/__uji-db-error', fn () => \Illuminate\Support\Facades\DB::select('select fungsi_tidak_ada()'));
