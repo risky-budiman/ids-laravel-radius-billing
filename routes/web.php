@@ -358,6 +358,12 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             
             // Mutasi bank (Moota): cocokkan manual yang belum teralokasi
             Route::get('mutations', [\App\Http\Controllers\Finance\BankMutationController::class, 'index'])->name('bank-mutations.index');
+            Route::get('gateways', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'index'])->name('gateways.index');
+            Route::post('gateways/rules', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'saveRule'])->name('gateways.rules.save');
+            Route::delete('gateways/rules/{rule}', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'deleteRule'])->name('gateways.rules.destroy');
+            Route::post('gateways/withdraw', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'withdraw'])->name('gateways.withdraw');
+            Route::post('gateways/adjust', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'adjust'])->name('gateways.adjust');
+            Route::post('gateways/moota', [\App\Http\Controllers\Finance\PaymentGatewayLedgerController::class, 'mapMoota'])->name('gateways.moota');
             Route::post('mutations/{mutation}/match', [\App\Http\Controllers\Finance\BankMutationController::class, 'match'])->name('bank-mutations.match');
             Route::post('mutations/{mutation}/ignore', [\App\Http\Controllers\Finance\BankMutationController::class, 'ignore'])->name('bank-mutations.ignore');
 

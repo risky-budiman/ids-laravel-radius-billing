@@ -53,6 +53,24 @@ class BankMutationService
                 return $mutation;
             }
 
+            // Dana settlement dari payment gateway (mis. "MIDTRANS ..."): bukan pembayaran invoice, tetapi tarik saldo gateway
+            if ($gw = \App\Services\Finance\GatewayLedgerService::providerInText($description)) {
+                $bank = $mutation->bank_id ? BankAccount::where('moota_bank_id', $mutation->bank_id)->first() : null;
+                if (! $bank) {
+                    $mutation->update(['note' => 'Dana settlement ' . strtoupper($gw) . ' — petakan rekening Moota di Keuangan › Payment Gateway, atau catat lewat Tarik saldo.']);
+
+                    return $mutation;
+                }
+                try {
+                    app(\App\Services\Finance\GatewayLedgerService::class)->withdraw($gw, $bank, $amount, 0, ($mutation->mutation_at ?? now())->toDateString(), null, null, $mutation);
+                    $mutation->update(['status' => 'ignored', 'note' => 'Dana settlement ' . strtoupper($gw) . " dicatat sebagai tarik saldo gateway ke {$bank->bank_name}."]);
+                } catch (\Throwable $e) {
+                    $mutation->update(['note' => 'Dana settlement ' . strtoupper($gw) . ' gagal dicatat otomatis: ' . $e->getMessage()]);
+                }
+
+                return $mutation;
+            }
+
             [$invoice, $reason] = $this->findInvoice($amount, $description);
             if (! $invoice) {
                 $mutation->update(['note' => $reason]);
@@ -151,8 +169,10 @@ class BankMutationService
 
     private function settle(BankMutation $mutation, Invoice $invoice, string $status, ?User $by, string $reason): void
     {
-        $account = BankAccount::firstOrCreate(['bank_name' => strtoupper($mutation->provider)],
-            ['account_name' => 'Gateway ' . strtoupper($mutation->provider), 'type' => 'payment_gateway', 'is_active' => true]);
+        // Rekening bank asli dari pemetaan Moota (bank_id); tanpa pemetaan masih ke rekening semu MOOTA seperti dulu
+        $account = ($mutation->bank_id ? BankAccount::where('moota_bank_id', $mutation->bank_id)->first() : null)
+            ?? BankAccount::firstOrCreate(['bank_name' => strtoupper($mutation->provider)],
+                ['account_name' => 'Gateway ' . strtoupper($mutation->provider), 'type' => 'payment_gateway', 'is_active' => true]);
 
         app(InvoiceService::class)->markAsPaid($invoice, $account->id);
         $mutation->update(['status' => $status, 'invoice_id' => $invoice->id, 'note' => $reason, 'handled_by' => $by?->id]);

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.13.0] - 2026-12-02
+
+### Fitur baru
+- **finance:** Sync payment gateway fees, withdrawals and balances
+
 ## [v1.12.2] - 2026-12-02
 
 ### Perbaikan

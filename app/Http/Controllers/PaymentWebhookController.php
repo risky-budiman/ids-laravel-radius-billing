@@ -61,17 +61,12 @@ class PaymentWebhookController extends Controller
             }
             if ($invoice->status !== 'paid') {
                 try {
-                    $pgAccount = BankAccount::where('bank_name', 'MIDTRANS')->first();
-                    if (!$pgAccount) {
-                        $pgAccount = BankAccount::create([
-                            'bank_name' => 'MIDTRANS',
-                            'account_name' => 'Gateway MIDTRANS',
-                            'type' => 'payment_gateway',
-                            'is_active' => true,
-                        ]);
-                    }
-                    
+                    $ledger = app(\App\Services\Finance\GatewayLedgerService::class);
+                    $pgAccount = $ledger->account('midtrans');   // rekening gateway bertaut akun Saldo Gateway
                     app(\App\Services\InvoiceService::class)->markAsPaid($invoice, $pgAccount->id);
+                    // Biaya transaksi gateway (asli dari callback, atau tarif per metode) mengurangi saldo gateway
+                    $ledger->recordPayment($invoice->fresh(), 'midtrans', $ledger::methodFromPayload('midtrans', $payload), (float) $grossAmount,
+                        $ledger::actualFeeFromPayload('midtrans', $payload), (string) $orderId);
                 } catch (\Exception $e) {
                     Log::error('Webhook Payment Processing Failed: ' . $e->getMessage());
                     if (app()->environment('testing')) {
@@ -127,17 +122,12 @@ class PaymentWebhookController extends Controller
             }
             if ($invoice->status !== 'paid') {
                 try {
-                    $pgAccount = BankAccount::where('bank_name', 'XENDIT')->first();
-                    if (!$pgAccount) {
-                        $pgAccount = BankAccount::create([
-                            'bank_name' => 'XENDIT',
-                            'account_name' => 'Gateway XENDIT',
-                            'type' => 'payment_gateway',
-                            'is_active' => true,
-                        ]);
-                    }
-
+                    $ledger = app(\App\Services\Finance\GatewayLedgerService::class);
+                    $pgAccount = $ledger->account('xendit');   // rekening gateway bertaut akun Saldo Gateway
                     app(\App\Services\InvoiceService::class)->markAsPaid($invoice, $pgAccount->id);
+                    // Biaya transaksi gateway (asli dari callback, atau tarif per metode) mengurangi saldo gateway
+                    $ledger->recordPayment($invoice->fresh(), 'xendit', $ledger::methodFromPayload('xendit', $payload), (float) ($payload['paid_amount'] ?? $payload['amount'] ?? $invoice->amount),
+                        $ledger::actualFeeFromPayload('xendit', $payload), (string) $orderId);
                 } catch (\Exception $e) {
                     Log::error('Xendit Webhook Payment Processing Failed: ' . $e->getMessage());
                     if (app()->environment('testing')) {
@@ -201,17 +191,12 @@ class PaymentWebhookController extends Controller
             }
             if ($invoice->status !== 'paid') {
                 try {
-                    $pgAccount = BankAccount::where('bank_name', 'DUITKU')->first();
-                    if (!$pgAccount) {
-                        $pgAccount = BankAccount::create([
-                            'bank_name' => 'DUITKU',
-                            'account_name' => 'Gateway DUITKU',
-                            'type' => 'payment_gateway',
-                            'is_active' => true,
-                        ]);
-                    }
-
+                    $ledger = app(\App\Services\Finance\GatewayLedgerService::class);
+                    $pgAccount = $ledger->account('duitku');   // rekening gateway bertaut akun Saldo Gateway
                     app(\App\Services\InvoiceService::class)->markAsPaid($invoice, $pgAccount->id);
+                    // Biaya transaksi gateway (asli dari callback, atau tarif per metode) mengurangi saldo gateway
+                    $ledger->recordPayment($invoice->fresh(), 'duitku', $ledger::methodFromPayload('duitku', $payload), (float) $amount,
+                        $ledger::actualFeeFromPayload('duitku', $payload), (string) $merchantOrderId);
                 } catch (\Exception $e) {
                     Log::error('Duitku Webhook Payment Processing Failed: ' . $e->getMessage());
                     if (app()->environment('testing')) {

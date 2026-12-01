@@ -79,6 +79,20 @@ Pembayaran tunai tanpa rekening dipilih masuk ke rekening **KAS TUNAI**, yang di
 - **Rekening Koran**: mutasi & saldo berjalan per rekening (ekspor Excel).
 - **Mutasi Bank (Moota)**: transfer masuk dari bank dicocokkan ke invoice — nomor invoice di berita transfer, atau nominal yang unik, atau nominal sama + kode/nama pelanggan yang hanya cocok ke satu invoice. Bila ragu, mutasi **menunggu dicocokkan manual**; setiap mutasi hanya dipakai sekali.
 
+### Payment Gateway (Midtrans, Xendit, Duitku)
+
+Menu **Keuangan › Payment Gateway** menyamakan saldo gateway di Kas & Bank dengan saldo asli di dashboard gateway.
+
+| Kejadian | Pencatatan otomatis |
+|---|---|
+| Pelanggan bayar invoice lewat gateway | Rekening MIDTRANS/XENDIT/DUITKU bertambah gross (bertaut akun aset **Saldo Gateway …**, kode 1110–1199; dulu tanpa akun sehingga jatuh ke 1102). |
+| Biaya transaksi (MDR) | Langsung setelah lunas: **Dr 5109 Beban Payment Gateway / Cr Saldo Gateway**. Xendit: biaya asli dari callback (`fees_paid_amount`) bila dikirim; selain itu dari **tabel tarif per metode** (persen + tetap) yang diisi di halaman ini sesuai kontrak. Metode yang belum punya tarif ditandai kuning — isi tarifnya (biaya transaksi lama tanpa tarif tidak dihitung ulang). |
+| Tarik saldo / settlement ke bank | Form **Tarik saldo**: jumlah diterima di bank + biaya tarik → transfer Saldo Gateway → rekening bank (bukan pendapatan) + biaya ke 5109. |
+| Dana settlement terbaca Moota | Bila keterangan mutasi memuat MIDTRANS/XENDIT/DUITKU dan rekening Moota-nya sudah dipetakan (**Pemetaan rekening Moota**), dicatat otomatis sebagai tarik saldo; tanpa pemetaan mutasi diberi catatan untuk dicatat manual. |
+| Saldo berbeda dengan dashboard | **Sinkron saldo**: Xendit dibaca lewat API (*Cek sekarang*, butuh Secret Key); Midtrans & Duitku diisi dari dashboard. **Sesuaikan saldo** mencatat selisihnya sekali (lebih → 5109, kurang → 4199, atau akun pilihan). Dipakai sekali di awal untuk transaksi lama yang tercatat gross tanpa biaya. |
+
+Pemetaan Moota juga membuat pembayaran invoice yang dicocokkan dari mutasi Moota masuk ke **rekening bank yang benar**; tanpa pemetaan masih ke rekening semu "MOOTA" seperti sebelumnya.
+
 ### Rekonsiliasi Bank
 
 > **Lokasi:** `Keuangan › Rekonsiliasi Bank` (administrator & admin)

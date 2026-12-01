@@ -16,6 +16,7 @@ class BankAccount extends Model
         'bank_name',
         'account_name',
         'account_number',
+        'moota_bank_id',
         'type',
         'user_id',
         'balance',
