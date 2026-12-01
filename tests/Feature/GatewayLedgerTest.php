@@ -92,6 +92,31 @@ class GatewayLedgerTest extends TestCase
         $this->actingAs($this->admin)->get(route('gateways.index', ['gateway' => 'xendit', 'check' => 1]))->assertOk()->assertSee('Rp 98.000')->assertSee('Rp 335');
     }
 
+    public function test_existing_gateway_account_without_coa_moves_its_balance_off_1102(): void
+    {
+        // Data lama: rekening MIDTRANS tanpa akun, pembayaran gross Rp400.000 dijurnal ke 1102
+        $pg = BankAccount::create(['bank_name' => 'MIDTRANS', 'account_name' => 'Gateway MIDTRANS', 'type' => 'payment_gateway', 'balance' => 0, 'is_active' => true]);
+        BankTransaction::create(['bank_account_id' => $pg->id, 'chart_of_account_id' => ChartOfAccount::where('code', '4101')->value('id'), 'type' => 'deposit',
+            'amount' => 400000, 'description' => 'Pembayaran lama', 'transaction_date' => now()->subMonth()]);
+        $bca = ChartOfAccount::where('code', '1102')->value('id');
+        $bal = fn ($id) => (float) JournalItem::where('account_id', $id)->selectRaw('COALESCE(SUM(debit - credit), 0) v')->value('v');
+        $this->assertEquals(400000, $bal($bca));
+
+        // Pembayaran baru lewat webhook menautkan akun & memindahkan saldo lama sekali
+        $this->midtransPaid($this->invoice('INV-L-1', 100000), ['payment_type' => 'gopay']);
+        $coa = $this->pg('MIDTRANS')->chart_of_account_id;
+        $this->assertEquals(0, $bal($bca));
+        $this->assertEquals(500000, $bal($coa));
+        $this->assertEquals(500000, (float) $this->pg('MIDTRANS')->balance);
+        $this->midtransPaid($this->invoice('INV-L-2', 50000), ['payment_type' => 'gopay']);
+        $this->assertSame(1, \App\Models\Journal::where('reference', 'GW-LINK-MIDTRANS')->count());
+
+        // Penyesuaian ke saldo asli Rp520.000 → akun & rekening sama-sama Rp520.000
+        $this->actingAs($this->admin)->post(route('gateways.adjust'), ['provider' => 'midtrans', 'actual_balance' => 520000, 'date' => now()->toDateString()]);
+        $this->assertEquals(520000, (float) $this->pg('MIDTRANS')->balance);
+        $this->assertEquals(520000, $bal($coa));
+    }
+
     public function test_withdraw_and_adjust_keep_gateway_balance_in_sync(): void
     {
         $this->midtransPaid($this->invoice('INV-W-1', 500000), ['payment_type' => 'gopay']);   // tanpa tarif

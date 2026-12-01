@@ -70,7 +70,7 @@
             <div class="card-header"><h3 class="card-title">Tarif biaya {{ $current['name'] }} per metode bayar</h3></div>
             <div class="card-body space-y-3 text-sm">
                 <p class="text-surface-500">Isi sesuai kontrak/tarif di dashboard {{ $current['name'] }}. Biaya = nominal × persen + biaya tetap. Metode <code>*</code> = cadangan untuk metode yang belum diatur.
-                    @if($provider === 'xendit') Bila callback Xendit mengirim biaya asli (<code>fees_paid_amount</code>), biaya asli yang dipakai.@endif</p>
+                    Callback pembayaran gateway tidak memuat potongan MDR (field <code>fees</code> Xendit adalah biaya yang dibebankan ke pelanggan), jadi semua gateway memakai tabel ini; bila callback suatu saat mengirim <code>fees_paid_amount</code>, nilai itu yang dipakai. Selisih kecil dengan potongan asli dirapikan lewat Sesuaikan saldo.</p>
                 @if($methodsWithoutRule->isNotEmpty())
                     <p class="text-amber-700 dark:text-amber-400">Metode yang sudah dipakai pelanggan tetapi belum punya tarif: @foreach($methodsWithoutRule as $m)<code>{{ $m }}</code>@if(! $loop->last), @endif @endforeach</p>
                 @endif

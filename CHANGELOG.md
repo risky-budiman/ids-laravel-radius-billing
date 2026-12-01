@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.13.2] - 2026-12-02
+
+### Perbaikan
+- **finance:** Move legacy gateway balance off 1102 when linking its account
+
 ## [v1.13.1] - 2026-12-02
 
 ### Perbaikan

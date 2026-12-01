@@ -34,11 +34,33 @@ class GatewayLedgerService
         $name = self::PROVIDERS[$provider] ?? strtoupper($provider);
         $account = BankAccount::firstOrCreate(['bank_name' => $name],
             ['account_name' => 'Gateway ' . $name, 'type' => 'payment_gateway', 'is_active' => true, 'balance' => 0]);
-        if (! $account->chart_of_account_id) {
-            $account->update(['chart_of_account_id' => $this->coaFor($name)]);
+        if (! $account->chart_of_account_id && ($coa = $this->coaFor($name))) {
+            DB::transaction(function () use ($account, $coa, $name) {
+                $account->update(['chart_of_account_id' => $coa]);
+                $this->moveLegacyBalance($account->fresh(), $coa, $name);
+            });
         }
 
         return $account;
+    }
+
+    /**
+     * Rekening gateway yang dulu tanpa akun: semua jurnalnya jatuh ke 1102 Bank BCA. Saat pertama ditautkan, saldonya
+     * dipindah sekali (Dr Saldo Gateway / Cr 1102) agar saldo akun = saldo rekening dan 1102 tidak lagi menggelembung.
+     */
+    private function moveLegacyBalance(BankAccount $account, int $coa, string $name): void
+    {
+        $balance = round((float) $account->balance, 2);
+        $fallback = ChartOfAccount::where('code', '1102')->value('id');
+        $ref = 'GW-LINK-' . $name;
+        if (abs($balance) < 0.01 || ! $fallback || $fallback === $coa || \App\Models\Journal::where('reference', $ref)->exists()) {
+            return;
+        }
+        $journal = \App\Models\Journal::create(['date' => now()->toDateString(), 'reference' => $ref,
+            'description' => "Pindah saldo rekening {$name} dari 1102 (jurnal lama tanpa akun gateway) ke Saldo Gateway {$name}", 'created_by' => system_user_id()]);
+        \App\Models\JournalItem::create(['journal_id' => $journal->id, 'account_id' => $coa, 'debit' => max(0, $balance), 'credit' => max(0, -$balance)]);
+        \App\Models\JournalItem::create(['journal_id' => $journal->id, 'account_id' => $fallback, 'debit' => max(0, -$balance), 'credit' => max(0, $balance)]);
+        ActivityLog::log('gateway_linked', "Rekening {$name} ditautkan ke akun Saldo Gateway; saldo Rp " . number_format($balance, 0, ',', '.') . ' dipindah dari 1102.');
     }
 
     private function coaFor(string $name): ?int
