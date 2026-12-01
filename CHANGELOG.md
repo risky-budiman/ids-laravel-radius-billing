@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.13.1] - 2026-12-02
+
+### Perbaikan
+- **finance:** System user fallback for journals, read-only health check
+
 ## [v1.13.0] - 2026-12-02
 
 ### Fitur baru

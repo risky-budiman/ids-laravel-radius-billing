@@ -31,7 +31,7 @@ class AccountingService
                 'date' => $date,
                 'reference' => 'BILL-' . $invoice->invoice_number,
                 'description' => 'Penagihan Invoice ' . $invoice->invoice_number . ' - ' . $invoice->customer->name,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             // Debit: Piutang Pelanggan (Total Amount)
@@ -79,7 +79,7 @@ class AccountingService
                 'date' => now(),
                 'reference' => 'FEE-' . $invoice->invoice_number,
                 'description' => 'Denda keterlambatan Invoice ' . $invoice->invoice_number . ' - ' . $invoice->customer->name,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
             JournalItem::create(['journal_id' => $journal->id, 'account_id' => ChartOfAccount::where('code', '1104')->value('id'), 'debit' => $fee, 'credit' => 0]);
             JournalItem::create(['journal_id' => $journal->id, 'account_id' => ChartOfAccount::where('code', '2102')->value('id'), 'debit' => 0, 'credit' => $fee]);
@@ -119,7 +119,7 @@ class AccountingService
                 'date' => now(),
                 'reference' => 'PAY-' . $invoice->invoice_number,
                 'description' => 'Pembayaran Invoice ' . $invoice->invoice_number . ' - ' . $invoice->customer->name,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([
@@ -141,7 +141,7 @@ class AccountingService
                 'date' => now(),
                 'reference' => 'REV-' . $invoice->invoice_number,
                 'description' => 'Pengakuan Pendapatan & PPN Invoice ' . $invoice->invoice_number . ' - ' . $invoice->customer->name,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             // Komponen invoice ini + tunggakan yang digabung ke dalamnya (fitur opsional Gabung invoice)
@@ -224,7 +224,7 @@ class AccountingService
                 'date' => now(),
                 'reference' => 'INST-' . $customer->customer_code,
                 'description' => 'Pembayaran Biaya Instalasi - ' . $customer->name,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([
@@ -279,7 +279,7 @@ class AccountingService
                 }
                 $partnerCoa = $partner->bankAccount?->chart_of_account_id ?: ChartOfAccount::where('code', '1102')->value('id');
                 $journal = Journal::create(['date' => $transaction->transaction_date, 'reference' => 'TRX-' . $transaction->id,
-                    'description' => $transaction->description, 'created_by' => $transaction->created_by ?? 1]);
+                    'description' => $transaction->description, 'created_by' => $transaction->created_by ?? system_user_id()]);
                 JournalItem::create(['journal_id' => $journal->id, 'account_id' => $partnerCoa, 'debit' => $transaction->amount, 'credit' => 0]);
                 JournalItem::create(['journal_id' => $journal->id, 'account_id' => $coaBankId, 'debit' => 0, 'credit' => $transaction->amount]);
 
@@ -302,7 +302,7 @@ class AccountingService
                 'date' => $transaction->transaction_date,
                 'reference' => 'TRX-' . $transaction->id,
                 'description' => $transaction->description,
-                'created_by' => $transaction->created_by ?? 1,
+                'created_by' => $transaction->created_by ?? system_user_id(),
             ]);
 
             if ($isIncome) {
@@ -367,7 +367,7 @@ class AccountingService
                 'date' => $movement->created_at,
                 'reference' => 'STOCK-IN-' . ($movement->reference ?? $movement->id),
                 'description' => 'Pembelian/Masuk Barang: ' . $movement->item->name . ' (' . $movement->quantity . ' ' . $movement->item->unit . ')',
-                'created_by' => $movement->user_id ?? auth()->id() ?? 1,
+                'created_by' => $movement->user_id ?? system_user_id(),
             ]);
 
             // Debit: Persediaan Barang (Subtotal)
@@ -425,7 +425,7 @@ class AccountingService
         return DB::transaction(function () use ($movement, $debit, $credit, $value, $description, $date) {
             $journal = Journal::create([
                 'date' => $date, 'reference' => 'INV-MOV-' . $movement->id, 'description' => $description,
-                'created_by' => $movement->user_id ?? auth()->id() ?? 1,
+                'created_by' => $movement->user_id ?? system_user_id(),
             ]);
             JournalItem::create(['journal_id' => $journal->id, 'account_id' => $debit, 'debit' => $value, 'credit' => 0]);
             JournalItem::create(['journal_id' => $journal->id, 'account_id' => $credit, 'debit' => 0, 'credit' => $value]);
@@ -459,7 +459,7 @@ class AccountingService
                 'date' => $date,
                 'reference' => 'COMM-' . $commission->id,
                 'description' => 'Komisi Mitra: ' . $commission->partner->name . ' - ' . $commission->customer->name . ' (Inv: ' . $commission->invoice->invoice_number . ')',
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([
@@ -505,7 +505,7 @@ class AccountingService
                 'date' => $date,
                 'reference' => 'WD-' . $withdrawal->id,
                 'description' => 'Pencairan Komisi Mitra: ' . $withdrawal->partner->name . ' - Reff: ' . ($withdrawal->notes ?? $withdrawal->id),
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([
@@ -551,7 +551,7 @@ class AccountingService
                 'date' => $date,
                 'reference' => 'SALE-COMM-' . $commission->id,
                 'description' => 'Insentif Sales: ' . $commission->sales->name . ' - ' . $commission->customer->name . ' (Inv: ' . $commission->invoice->invoice_number . ')',
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([
@@ -597,7 +597,7 @@ class AccountingService
                 'date' => $date,
                 'reference' => 'SALE-WD-' . $withdrawal->id,
                 'description' => 'Pencairan Insentif Sales: ' . $withdrawal->sales->name . ' - Reff: ' . ($withdrawal->reference_number ?? $withdrawal->id),
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             JournalItem::create([

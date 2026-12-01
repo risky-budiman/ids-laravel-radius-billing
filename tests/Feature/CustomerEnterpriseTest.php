@@ -14,6 +14,8 @@ use Tests\TestCase;
 
 class CustomerEnterpriseTest extends TestCase
 {
+    private int $packageId;
+
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -27,13 +29,13 @@ class CustomerEnterpriseTest extends TestCase
         $this->actingAs($this->user);
         
         // Setup initial data
-        Package::create([
+        $this->packageId = Package::create([
             'name' => '10Mbps',
             'price' => 150000,
             'speed_limit_down' => 10240,
             'speed_limit_up' => 5120,
             'is_active' => true
-        ]);
+        ])->id;
 
         $region = \App\Models\Region::create(['code' => 'BGR', 'name' => 'Bogor']);
         $sto = \App\Models\Sto::create(['code' => 'STO', 'name' => 'STO Bogor', 'region_id' => $region->id]);
@@ -64,7 +66,7 @@ class CustomerEnterpriseTest extends TestCase
             'region_code' => $region->code,
             'sto_code' => $sto->code,
             'stb_code' => $stb->code,
-            'package_id' => 1,
+            'package_id' => $this->packageId,
             'billing_type' => 'postpaid',
             'billing_method' => 'cycle',
             'customer_type' => 'corporate',
@@ -105,7 +107,7 @@ class CustomerEnterpriseTest extends TestCase
             'username' => 'olduser',
             'password' => 'oldpassword',
             'name' => 'Old Name',
-            'package_id' => 1,
+            'package_id' => $this->packageId,
             'region_code' => 'BGR',
             'sto_code' => 'STO',
             'stb_code' => 'STB',
@@ -128,7 +130,7 @@ class CustomerEnterpriseTest extends TestCase
             'name' => 'Updated Name',
             'username' => 'olduser', // keep username
             'password' => 'newpassword',
-            'package_id' => 1,
+            'package_id' => $this->packageId,
             'region_code' => $region->code,
             'sto_code' => $sto->code,
             'stb_code' => $stb->code,
@@ -151,7 +153,7 @@ class CustomerEnterpriseTest extends TestCase
     private function editPayload(array $extra = []): array
     {
         return array_merge([
-            'name' => 'Pel Uji', 'username' => 'peluji', 'password' => 'rahasia', 'package_id' => 1,
+            'name' => 'Pel Uji', 'username' => 'peluji', 'password' => 'rahasia', 'package_id' => $this->packageId,
             'region_code' => \App\Models\Region::first()->code, 'sto_code' => \App\Models\Sto::first()->code, 'stb_code' => \App\Models\Stb::first()->code,
             'billing_type' => 'postpaid', 'billing_method' => 'cycle', 'customer_type' => 'personal',
             'installation_fee' => 300000,
@@ -160,7 +162,7 @@ class CustomerEnterpriseTest extends TestCase
 
     public function test_editing_does_not_change_status_of_customer_waiting_for_activation_nor_wipe_coordinates(): void
     {
-        $c = Customer::create(['customer_code' => 'W-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => 1,
+        $c = Customer::create(['customer_code' => 'W-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => $this->packageId,
             'region_code' => 'BGR', 'sto_code' => 'STO', 'stb_code' => 'STB', 'billing_type' => 'postpaid', 'billing_method' => 'cycle',
             'customer_type' => 'personal', 'is_active' => false, 'status' => Customer::STATUS_WAITING_ACTIVATION,
             'latitude' => -6.21129546, 'longitude' => 106.84375763]);
@@ -183,7 +185,7 @@ class CustomerEnterpriseTest extends TestCase
 
     public function test_active_customer_can_still_be_isolated_from_edit_form(): void
     {
-        $c = Customer::create(['customer_code' => 'A-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => 1,
+        $c = Customer::create(['customer_code' => 'A-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => $this->packageId,
             'region_code' => 'BGR', 'sto_code' => 'STO', 'stb_code' => 'STB', 'billing_type' => 'postpaid', 'billing_method' => 'cycle',
             'customer_type' => 'personal', 'is_active' => true, 'status' => Customer::STATUS_ACTIVE]);
         \Illuminate\Support\Facades\Process::fake();
@@ -195,7 +197,7 @@ class CustomerEnterpriseTest extends TestCase
 
     public function test_activation_form_uploads_files_and_shows_errors(): void
     {
-        $c = Customer::create(['customer_code' => 'F-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => 1,
+        $c = Customer::create(['customer_code' => 'F-ACT', 'username' => 'peluji', 'password' => 'x', 'name' => 'Pel', 'package_id' => $this->packageId,
             'region_code' => 'BGR', 'sto_code' => 'STO', 'stb_code' => 'STB', 'billing_type' => 'postpaid', 'billing_method' => 'cycle',
             'customer_type' => 'personal', 'is_active' => false]);
         $c->update(['status' => Customer::STATUS_SUSPENDED]);   // observer menjadikan pelanggan baru "menunggu aktivasi"

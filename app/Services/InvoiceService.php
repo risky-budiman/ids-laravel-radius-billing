@@ -97,7 +97,7 @@ class InvoiceService
                 'amount' => $invoice->amount,
                 'description' => '[Pembayaran Invoice] ' . $invoice->invoice_number . ' - Pelanggan: ' . $invoice->customer->name,
                 'transaction_date' => now(),
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
             $bankTx->skipAutoJournal = true;
             $bankTx->save();

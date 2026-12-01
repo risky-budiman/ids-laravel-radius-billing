@@ -43,6 +43,32 @@ if (!function_exists('is_accounting_locked')) {
     }
 }
 
+if (!function_exists('system_user_id')) {
+    /**
+     * Pencatat (created_by) untuk jurnal & transaksi: staf yang login, atau — untuk webhook, perintah artisan & proses
+     * sistem — user ID 1 bila masih ada, lalu administrator pertama. Dulu ditulis langsung "?? 1": bila user ID 1 tidak
+     * ada, foreign key gagal dan webhook pembayaran error 500; di portal pelanggan auth()->id() malah berisi ID pelanggan.
+     */
+    function system_user_id(): ?int
+    {
+        $user = auth()->user();
+        if ($user instanceof \App\Models\User) {
+            return (int) $user->getKey();
+        }
+
+        static $cached = null;
+        static $owner = null;
+        if ($owner !== spl_object_id(app())) {
+            $owner = spl_object_id(app());
+            $cached = null;
+        }
+
+        return $cached ??= \App\Models\User::whereKey(1)->value('id')
+            ?? \App\Models\User::where('role', \App\Models\User::ROLE_ADMINISTRATOR)->orderBy('id')->value('id')
+            ?? \App\Models\User::orderBy('id')->value('id');
+    }
+}
+
 if (!function_exists('get_setting')) {
     /**
      * Get a setting value by its key.

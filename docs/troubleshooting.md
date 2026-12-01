@@ -12,6 +12,7 @@ Berikut adalah daftar masalah yang sering ditemui dan langkah-langkah cepat untu
 - **Cek Due Date**: Pastikan tanggal jatuh tempo pada profil pelanggan sudah diisi.
 
 ## 3. Laporan Keuangan Tidak Seimbang (Balance)
+- **Pemeriksaan otomatis (hanya membaca):** `php artisan finance:health-check` — jurnal tidak seimbang, laba rugi & neraca semua periode, saldo rekening vs total mutasinya, saldo rekening vs saldo akun COA di jurnal, rekening tanpa akun COA, transfer/saldo awal yang tercatat sebagai pendapatan, saldo di akun induk, transaksi berkategori tanpa jurnal. Tambah `--json > sebelum.json` lalu bandingkan dengan hasil sesudah deploy/perbaikan: **laba bersih, aset & jumlah jurnal tidak seimbang harus tetap** (kecuali perbaikan `--opening` yang memang memindahkan saldo awal dari laba ke modal).
 - **Cek Jurnal Manual**: Periksa apakah ada input jurnal manual yang tidak berpasangan (debit/kredit tidak sama).
 - **Cek Saldo Awal**: Pastikan saldo awal saat pertama kali setup sudah benar.
 - **Pendapatan & beban terlalu besar karena transfer / saldo awal** (sebelum v1.12.2): setiap transfer antar rekening tercatat sebagai pendapatan **4103** dan beban **5106** sebesar nominalnya (laba bersih tetap, tetapi total pendapatan & beban menggelembung), dan saldo awal rekening baru tercatat sebagai pendapatan 4103 (laba ikut naik). Perbaiki:

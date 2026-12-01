@@ -178,7 +178,7 @@ class TaxController extends Controller
                 'date' => $request->transaction_date,
                 'reference' => 'TAX-IN-' . time(),
                 'description' => '[Pajak Masukan] ' . $request->vendor_name . ' - ' . $request->description,
-                'created_by' => auth()->id() ?? 1,
+                'created_by' => system_user_id(),
             ]);
 
             // Debit: PPN Masukan (Aset / Pengurang Hutang PPN)

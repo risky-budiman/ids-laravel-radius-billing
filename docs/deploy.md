@@ -48,6 +48,7 @@ php artisan optimize:clear && php artisan optimize
 - [ ] **Data perusahaan**: NPWP & catatan kaki invoice di `Invoice & Portal`.
 - [ ] **Penautan ONU**: NOC Center › Sinkron ONU, lalu periksa *Penautan ONU* (usulan) agar pelanggan lama tertaut ke OLT.
 - [ ] **Kepegawaian (v1.10.0)**: buat akun role *HR*, isi `Pengaturan HR` (jadwal, lokasi kantor, hari libur, tarif BPJS, akun jurnal) lalu `Data Karyawan`. Sebelum data karyawan diisi, Alpa otomatis tidak menandai siapa pun. Data HR ikut modul backup *Kepegawaian & Penggajian*; foto absen & lampiran cuti tersimpan di `storage/app/private` (tidak ikut backup aplikasi) — ikutkan dalam backup server.
+- [ ] **Sebelum & sesudah deploy**: `php artisan finance:health-check --json > hc-sebelum.json` (sebelum `git pull`), lalu ulangi sesudah migrasi/perbaikan dan bandingkan — laba bersih & aset harus sama, jurnal tidak seimbang harus 0.
 - [ ] **Payment gateway (v1.13.0)**: buka `Keuangan › Payment Gateway`, isi tarif biaya per metode (Midtrans/Duitku; Xendit memakai biaya asli), petakan `bank_id` Moota ke rekening, lalu **Sesuaikan saldo** tiap gateway ke saldo asli di dashboard. Jalankan juga `php artisan finance:fix-transfer-journals` (laporan) lalu `--apply` untuk transfer lama yang tercatat sebagai pendapatan/beban.
 - [ ] **Jalur kabel (opsional)**: isi server OSRM di `Peta Pelanggan › Pengaturan jalur` bila ingin tombol *Ikuti jalan*; tanpa itu jalur digambar manual.
 
