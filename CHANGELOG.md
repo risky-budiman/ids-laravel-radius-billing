@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.12.2] - 2026-12-02
+
+### Perbaikan
+- **finance:** Transfers and opening balances booked as income/expense
+
 ## [v1.12.1] - 2026-12-02
 
 ### Perbaikan

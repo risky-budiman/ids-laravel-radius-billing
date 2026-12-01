@@ -96,6 +96,41 @@ class BankTransaction extends Model
         }
     }
 
+    /** Pasangan transfer antar rekening (dua arah: related_transaction_id di salah satu / kedua sisi). */
+    public function transferPartner(): ?self
+    {
+        if ($this->related_transaction_id) {
+            return static::find($this->related_transaction_id);
+        }
+
+        return $this->id ? static::where('related_transaction_id', $this->id)->first() : null;
+    }
+
+    /**
+     * Transfer antar rekening sendiri (transfer biasa, setoran kasir, API, penarikan saldo gateway).
+     * Satu jurnal TRX-{keluar}: Dr akun rekening tujuan / Cr akun rekening asal — bukan pendapatan/beban.
+     * Dulu kedua sisi dijurnal terpisah ke akun bawaan 4103 (pendapatan) & 5106 (beban).
+     *
+     * @return array{0: self, 1: self} [keluar, masuk]
+     */
+    public static function transfer(BankAccount $from, BankAccount $to, float $amount, $date, string $descOut, string $descIn, ?int $by, ?string $ref = null): array
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($from, $to, $amount, $date, $descOut, $descIn, $by, $ref) {
+            $out = new self(['bank_account_id' => $from->id, 'type' => 'withdrawal', 'amount' => $amount, 'description' => $descOut,
+                'transaction_date' => $date, 'status' => 'completed', 'created_by' => $by, 'reference_number' => $ref]);
+            $out->skipAutoJournal = true;
+            $out->save();
+            $in = new self(['bank_account_id' => $to->id, 'type' => 'deposit', 'amount' => $amount, 'description' => $descIn,
+                'transaction_date' => $date, 'status' => 'completed', 'created_by' => $by, 'reference_number' => $ref, 'related_transaction_id' => $out->id]);
+            $in->skipAutoJournal = true;
+            $in->save();
+            $out->update(['related_transaction_id' => $in->id]);
+            (new \App\Services\AccountingService())->recordBankTransaction($out);
+
+            return [$out, $in];
+        });
+    }
+
     public function activityIdentifier(): string
     {
         return trim(($this->type === 'deposit' ? 'Masuk ' : 'Keluar ') . number_format((float) $this->amount, 0, ',', '.')

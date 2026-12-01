@@ -71,6 +71,9 @@ class BankAccountController extends Controller
         if ($request->initial_balance > 0) {
             $account->transactions()->create([
                 'type' => 'deposit',
+                // Saldo awal = modal (3100 Modal Pemilik), bukan pendapatan (dulu jatuh ke 4103)
+                'chart_of_account_id' => ChartOfAccount::where('code', '3100')->value('id')
+                    ?? ChartOfAccount::where('type', 'equity')->doesntHave('children')->orderBy('code')->value('id'),
                 'amount' => $request->initial_balance,
                 'description' => 'Saldo Awal',
                 'transaction_date' => now(),

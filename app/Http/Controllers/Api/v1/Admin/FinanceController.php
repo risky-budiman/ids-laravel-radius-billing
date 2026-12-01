@@ -284,32 +284,8 @@ class FinanceController extends Controller
             $ref = 'TRF-' . strtoupper(uniqid());
             $notesText = !empty($validated['notes']) ? " — {$validated['notes']}" : '';
 
-            // Withdrawal from source account
-            $tOut = BankTransaction::create([
-                'bank_account_id' => $from->id,
-                'type' => 'withdrawal',
-                'amount' => $validated['amount'],
-                'description' => "Transfer ke {$to->bank_name} ({$to->account_number}){$notesText}",
-                'transaction_date' => now(),
-                'status' => 'completed',
-                'created_by' => $request->user()->id,
-                'reference_number' => $ref,
-            ]);
-
-            // Deposit to destination account
-            $tIn = BankTransaction::create([
-                'bank_account_id' => $to->id,
-                'type' => 'deposit',
-                'amount' => $validated['amount'],
-                'description' => "Transfer dari {$from->bank_name} ({$from->account_number}){$notesText}",
-                'transaction_date' => now(),
-                'status' => 'completed',
-                'created_by' => $request->user()->id,
-                'reference_number' => $ref,
-                'related_transaction_id' => $tOut->id,
-            ]);
-
-            $tOut->update(['related_transaction_id' => $tIn->id]);
+            BankTransaction::transfer($from, $to, (float) $validated['amount'], now(), "Transfer ke {$to->bank_name} ({$to->account_number}){$notesText}",
+                "Transfer dari {$from->bank_name} ({$from->account_number}){$notesText}", $request->user()->id, $ref);
         });
 
         return response()->json([

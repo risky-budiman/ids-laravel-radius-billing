@@ -33,31 +33,8 @@ class BankTransactionController extends Controller
             return back()->with('error', 'Saldo tidak mencukupi untuk melakukan transfer ini.')->withInput();
         }
 
-        DB::transaction(function () use ($request) {
-            // Withdrawal from source
-            $withdrawal = BankTransaction::create([
-                'bank_account_id' => $request->from_account_id,
-                'type' => 'withdrawal',
-                'amount' => $request->amount,
-                'description' => 'Transfer Keluar: ' . ($request->description ?: 'Tanpa keterangan'),
-                'transaction_date' => $request->transaction_date,
-                'created_by' => auth()->id(),
-            ]);
-
-            // Deposit to destination
-            $deposit = BankTransaction::create([
-                'bank_account_id' => $request->to_account_id,
-                'type' => 'deposit',
-                'amount' => $request->amount,
-                'description' => 'Transfer Masuk: ' . ($request->description ?: 'Tanpa keterangan'),
-                'transaction_date' => $request->transaction_date,
-                'related_transaction_id' => $withdrawal->id,
-                'created_by' => auth()->id(),
-            ]);
-
-            // Link back withdrawal to deposit
-            $withdrawal->update(['related_transaction_id' => $deposit->id]);
-        });
+        BankTransaction::transfer($fromAccount, BankAccount::findOrFail($request->to_account_id), (float) $request->amount, $request->transaction_date,
+            'Transfer Keluar: ' . ($request->description ?: 'Tanpa keterangan'), 'Transfer Masuk: ' . ($request->description ?: 'Tanpa keterangan'), auth()->id());
 
         return redirect()->route('bank-accounts.index')->with('success', 'Transfer saldo berhasil diproses.');
     }
@@ -136,28 +113,8 @@ class BankTransactionController extends Controller
             return back()->with('error', 'Saldo kasir tidak mencukupi untuk setoran ini.')->withInput();
         }
 
-        DB::transaction(function () use ($request) {
-            // Withdrawal from Kasir
-            $withdrawal = BankTransaction::create([
-                'bank_account_id' => $request->from_account_id,
-                'type' => 'withdrawal',
-                'amount' => $request->amount,
-                'description' => 'Setoran Kasir ke Perusahaan: ' . ($request->description ?: 'Setoran rutin'),
-                'transaction_date' => $request->transaction_date,
-                'created_by' => auth()->id(),
-            ]);
-
-            // Deposit to Company
-            BankTransaction::create([
-                'bank_account_id' => $request->to_account_id,
-                'type' => 'deposit',
-                'amount' => $request->amount,
-                'description' => 'Terima Setoran dari Kasir: ' . auth()->user()->name,
-                'transaction_date' => $request->transaction_date,
-                'related_transaction_id' => $withdrawal->id,
-                'created_by' => auth()->id(),
-            ]);
-        });
+        BankTransaction::transfer($fromAccount, BankAccount::findOrFail($request->to_account_id), (float) $request->amount, $request->transaction_date,
+            'Setoran Kasir ke Perusahaan: ' . ($request->description ?: 'Setoran rutin'), 'Terima Setoran dari Kasir: ' . auth()->user()->name, auth()->id());
 
         return redirect()->route('bank-accounts.index')->with('success', 'Setoran dana ke perusahaan berhasil diproses.');
     }
@@ -258,6 +215,11 @@ class BankTransactionController extends Controller
 
         if ($locked = $this->lockedPeriodMessage($bankTransaction->transaction_date, $request->transaction_date)) {
             return back()->withInput()->with('error', $locked);
+        }
+        $partner = $bankTransaction->transferPartner();
+        if ($partner && (round((float) $request->amount, 2) !== round((float) $bankTransaction->amount, 2)
+            || $request->transaction_date !== $bankTransaction->transaction_date?->toDateString() || $request->chart_of_account_id)) {
+            return back()->withInput()->with('error', 'Ini transaksi transfer antar rekening: nominal, tanggal & akun tidak bisa diubah dari satu sisi. Hapus transfernya lalu buat ulang.');
         }
 
         DB::transaction(function () use ($request, $bankTransaction) {

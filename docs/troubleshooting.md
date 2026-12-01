@@ -14,6 +14,12 @@ Berikut adalah daftar masalah yang sering ditemui dan langkah-langkah cepat untu
 ## 3. Laporan Keuangan Tidak Seimbang (Balance)
 - **Cek Jurnal Manual**: Periksa apakah ada input jurnal manual yang tidak berpasangan (debit/kredit tidak sama).
 - **Cek Saldo Awal**: Pastikan saldo awal saat pertama kali setup sudah benar.
+- **Pendapatan & beban terlalu besar karena transfer / saldo awal** (sebelum v1.12.2): setiap transfer antar rekening tercatat sebagai pendapatan **4103** dan beban **5106** sebesar nominalnya (laba bersih tetap, tetapi total pendapatan & beban menggelembung), dan saldo awal rekening baru tercatat sebagai pendapatan 4103 (laba ikut naik). Perbaiki:
+  ```bash
+  php artisan finance:fix-transfer-journals                     # laporan
+  php artisan finance:fix-transfer-journals --apply             # transfer → Dr bank tujuan / Cr bank asal (laba tetap; termasuk periode tutup buku)
+  php artisan finance:fix-transfer-journals --apply --opening   # + saldo awal → 3100 Modal (laba periode itu turun) — setelah disetujui keuangan
+  ```
 - **Jurnal Kas & Bank hilang** (log: `Attempted to record bank transaction journal in locked period: TRX-…`): sebelum v1.11.2, mengedit transaksi di periode tutup buku menghapus jurnal lamanya tanpa membuat yang baru, sehingga beban/pendapatan & mutasi akun bank transaksi itu hilang dari laporan. Pulihkan dengan data transaksi saat ini (akun yang sudah dipilih) di periode aslinya:
   ```bash
   php artisan finance:rejournal --from-log            # laporan: ID dari log, status jurnalnya

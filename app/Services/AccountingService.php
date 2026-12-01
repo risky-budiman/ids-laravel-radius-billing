@@ -270,6 +270,22 @@ class AccountingService
             
             $isIncome = $transaction->type === 'income' || $transaction->type === 'deposit';
             
+            // Transfer antar rekening sendiri: hanya sisi keluar yang dijurnal (Dr bank tujuan / Cr bank asal),
+            // bukan pendapatan/beban (dulu kedua sisi jatuh ke akun bawaan 4103 & 5106)
+            $partner = ! $transaction->chart_of_account_id && method_exists($transaction, 'transferPartner') ? $transaction->transferPartner() : null;
+            if ($partner) {
+                if ($isIncome) {
+                    return null;
+                }
+                $partnerCoa = $partner->bankAccount?->chart_of_account_id ?: ChartOfAccount::where('code', '1102')->value('id');
+                $journal = Journal::create(['date' => $transaction->transaction_date, 'reference' => 'TRX-' . $transaction->id,
+                    'description' => $transaction->description, 'created_by' => $transaction->created_by ?? 1]);
+                JournalItem::create(['journal_id' => $journal->id, 'account_id' => $partnerCoa, 'debit' => $transaction->amount, 'credit' => 0]);
+                JournalItem::create(['journal_id' => $journal->id, 'account_id' => $coaBankId, 'debit' => 0, 'credit' => $transaction->amount]);
+
+                return $journal;
+            }
+
             // Determine Offset Account (Category)
             $offsetAccountId = $transaction->chart_of_account_id;
             if (!$offsetAccountId) {
