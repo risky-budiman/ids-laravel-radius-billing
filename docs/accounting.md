@@ -63,6 +63,7 @@ Fitur opsional (`docs/billing.md` › Fitur Opsional): denda ditambahkan lewat j
 - **Transaksi Kas & Bank**: pemasukan, pengeluaran, transfer antar rekening dan **setoran kasir**.
 - **Komisi sales/mitra** & penarikannya.
 - **Penggajian**: saat disetujui `PAYROLL-YYYY-MM` (Beban Gaji, Beban BPJS Perusahaan, komisi 2105 / Utang Gaji, Utang BPJS, Utang PPh 21, Piutang Karyawan) dan saat dibayar `PAYROLL-PAY-YYYY-MM` (Utang Gaji / Kas-Bank) — lihat `docs/hr.md`.
+- **Pinjaman karyawan**: pencairan `LOAN-PJ-…` (Piutang Karyawan 1107 / Kas-Bank), pembayaran tunai `LOAN-PAY-…` (Kas-Bank / 1107); cicilan potong gaji masuk jurnal `PAYROLL-…`. Saldo 1107 = total sisa pinjaman karyawan (lihat Kelola HR › Pinjaman Karyawan).
 
 Jurnal manual dibuat di **Jurnal Umum** untuk transaksi lain (penyesuaian, biaya yang tidak lewat Kas & Bank).
 

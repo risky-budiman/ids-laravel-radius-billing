@@ -165,10 +165,11 @@ class SidebarMenu
             $hr[] = self::link('Cuti & Izin', 'my-leaves.index', 'calendar', ['my-leaves.*']);
             $hr[] = self::link('Lembur', 'my-overtime.index', 'clock', ['my-overtime.*']);
             $hr[] = self::link('Slip Gaji', 'my-payslips.index', 'receipt', ['my-payslips.*']);
+            $hr[] = self::link('Pinjaman Saya', 'my-loans.index', 'cash', ['my-loans.*']);
         }
         // Anak menu hanya tampil bila rutenya boleh dibuka (bawaan: HR & administrator; bisa diberikan lewat Hak Akses per Role)
         if ($u->isEmployeeRole() && \App\Support\RouteAccess::allows($u, 'hr.approvals.index')) {
-            $pendingHr = \Illuminate\Support\Facades\Schema::hasTable('leave_requests')
+            $pendingHr = \Illuminate\Support\Facades\Schema::hasTable('employee_loans')
                 ? \App\Models\Hr\LeaveRequest::where('status', 'pending')->count() + \App\Models\Hr\OvertimeRequest::where('status', 'pending')->count()
                 : 0;
             $hr[] = self::group('Kelola HR', 'user-group', [
@@ -176,6 +177,7 @@ class SidebarMenu
                 self::link('Rekap Absensi', 'hr.attendance.index', null, ['hr.attendance.*']),
                 self::link('Data Karyawan', 'hr.employees.index', null, ['hr.employees.*']),
                 self::link('Penggajian', 'hr.payroll.index', null, ['hr.payroll.*']),
+                self::link('Pinjaman Karyawan', 'hr.loans.index', null, ['hr.loans.*'], [], ($pl = \Illuminate\Support\Facades\Schema::hasTable('employee_loans') ? \App\Models\Hr\EmployeeLoan::whereIn('status', ['pending', 'approved'])->count() : 0) ? (string) $pl : null),
                 self::link('Pengaturan HR', 'hr.settings', null, ['hr.settings*']),
             ]);
         }

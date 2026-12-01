@@ -170,6 +170,65 @@ class HrController extends Controller
         ]]);
     }
 
+    // ---------------------------------------------------------------- Pinjaman
+
+    public function loans(Request $request, \App\Services\Hr\LoanService $service): JsonResponse
+    {
+        $loans = \App\Models\Hr\EmployeeLoan::with('payments')->where('user_id', $request->user()->id)->latest()->get();
+
+        return response()->json(['data' => $loans->map(fn ($l) => $this->loanJson($l, $service))]);
+    }
+
+    public function storeLoan(Request $request, \App\Services\Hr\LoanService $service): JsonResponse
+    {
+        $data = $request->validate(['amount' => 'required|numeric|min:10000', 'tenor' => 'required|integer|min:1|max:' . \App\Services\Hr\LoanService::MAX_TENOR,
+            'reason' => 'required|string|max:1000']);
+
+        return $this->attempt(fn () => response()->json(['message' => 'Pengajuan pinjaman terkirim, menunggu persetujuan HR.',
+            'data' => $this->loanJson($service->request($request->user(), (float) $data['amount'], (int) $data['tenor'], $data['reason']), $service)], 201));
+    }
+
+    public function cancelLoan(Request $request, \App\Models\Hr\EmployeeLoan $loan, \App\Services\Hr\LoanService $service): JsonResponse
+    {
+        abort_unless($loan->user_id === $request->user()->id, 403);
+
+        return $this->attempt(fn () => response()->json(['message' => 'Pengajuan pinjaman dibatalkan.', 'data' => $this->loanJson($service->cancel($request->user(), $loan), $service)]));
+    }
+
+    /** HR: setujui dengan nominal/cicilan/bulan mulai (bawaan = yang diajukan, mulai bulan ini) atau tolak. */
+    public function decideLoan(Request $request, \App\Models\Hr\EmployeeLoan $loan, \App\Services\Hr\LoanService $service): JsonResponse
+    {
+        abort_unless(RouteAccess::allows($request->user(), 'hr.loans.approve'), 403);
+        $data = $request->validate(['decision' => 'required|in:approve,reject', 'note' => 'required_if:decision,reject|nullable|string|max:500',
+            'amount' => 'nullable|numeric|min:10000', 'installment' => 'nullable|numeric|min:1000', 'start_period' => 'nullable|date_format:Y-m']);
+
+        return $this->attempt(function () use ($service, $request, $loan, $data) {
+            $r = $data['decision'] === 'approve'
+                ? $service->approve($request->user(), $loan, (float) ($data['amount'] ?? $loan->amount), (float) ($data['installment'] ?? $loan->installment),
+                    $data['start_period'] ?? now()->format('Y-m'), $data['note'] ?? null)
+                : $service->reject($request->user(), $loan, $data['note']);
+
+            return response()->json(['message' => $data['decision'] === 'approve' ? 'Disetujui. Pencairan dilakukan administrator di web.' : 'Ditolak.',
+                'data' => $this->loanJson($r, $service)]);
+        });
+    }
+
+    private function loanJson(\App\Models\Hr\EmployeeLoan $l, \App\Services\Hr\LoanService $service): array
+    {
+        $l->loadMissing('payments', 'user');
+
+        return [
+            'id' => $l->id, 'number' => $l->loan_number, 'employee' => $l->user?->name, 'amount' => $l->amount, 'installment' => $l->installment,
+            'requested_tenor' => $l->requested_tenor, 'start_period' => $l->start_period, 'reason' => $l->reason, 'status' => $l->status,
+            'status_label' => $l->statusLabel(), 'is_paused' => $l->is_paused, 'review_note' => $l->review_note,
+            'paid' => $l->paidAmount(), 'remaining' => in_array($l->status, ['active', 'paid_off'], true) ? $l->remaining() : $l->amount,
+            'disbursed_at' => $l->disbursed_at?->toDateString(), 'paid_off_at' => $l->paid_off_at?->toDateString(),
+            'payments' => $l->payments->map(fn ($p) => ['date' => $p->date->toDateString(), 'amount' => $p->amount, 'method' => $p->method, 'period' => $p->period]),
+            'schedule' => $service->schedule($l),
+            'created_at' => $l->created_at?->toIso8601String(),
+        ];
+    }
+
     // ---------------------------------------------------------------- Persetujuan (HR)
 
     public function approvals(Request $request): JsonResponse
@@ -179,6 +238,8 @@ class HrController extends Controller
         return response()->json(['data' => [
             'leaves' => LeaveRequest::with('user', 'type')->where('status', 'pending')->oldest()->get()->map(fn ($r) => $this->leaveJson($r) + ['employee' => $r->user?->name]),
             'overtime' => OvertimeRequest::with('user')->where('status', 'pending')->oldest()->get()->map(fn ($r) => $this->overtimeJson($r) + ['employee' => $r->user?->name]),
+            'loans' => \App\Models\Hr\EmployeeLoan::with('user', 'payments')->where('status', 'pending')->oldest()->get()
+                ->map(fn ($l) => $this->loanJson($l, app(\App\Services\Hr\LoanService::class))),
         ]]);
     }
 

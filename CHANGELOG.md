@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.11.0] - 2026-12-01
+
+### Fitur baru
+- **hr:** Employee loans repaid by monthly payroll deduction
+
 ## [v1.10.2] - 2026-12-01
 
 ### Perbaikan

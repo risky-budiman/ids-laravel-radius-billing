@@ -84,7 +84,8 @@ Perhitungan (Pengaturan HR):
 | BPJS karyawan | Kesehatan 1% (batas upah Rp12 jt), JHT 2%, JP 1% (batas upah JP Rp11.086.300 sejak iuran Maret 2026; naik tiap Maret — ubah di Pengaturan HR). |
 | BPJS perusahaan | Kesehatan 4%, JHT 3,7%, JP 2%, JKK 0,24%, JKM 0,3% — dicatat di slip sebagai "ditanggung perusahaan". |
 | PPh 21 | Lihat di bawah. |
-| Potongan tetap (mis. cicilan kasbon) | Dari komponen potongan di Data Karyawan. |
+| Cicilan pinjaman karyawan | Otomatis dari pinjaman yang berjalan (lihat *Pinjaman Karyawan*). |
+| Potongan tetap lain | Dari komponen potongan di Data Karyawan. |
 
 Penggajian bulan berjalan menampilkan peringatan: hari hadir, alpa & tunjangan harian baru dihitung sampai hari itu — **Hitung ulang** setelah akhir bulan. Draf bisa diperiksa per karyawan (**Rincian**), ditambah **baris manual** (bonus, THR, kasbon, potongan lain) dan **Hitung ulang** kapan saja — baris manual tetap dipertahankan.
 
@@ -121,13 +122,40 @@ Setoran BPJS & PPh 21 ke negara dicatat sebagai pengeluaran biasa di Kas & Bank 
 
 Akun jurnal dibuat otomatis saat update (dipakai akun sejenis yang sudah ada): **5102 Beban Gaji**, **5121 Beban BPJS Perusahaan**, **2106 Utang Gaji**, **2107 Utang BPJS**, **2108 Utang PPh 21**, **1107 Piutang Karyawan (Kasbon)** — bisa diganti di Pengaturan HR. Periode yang sudah **tutup buku** tidak bisa dijurnal.
 
+## Pinjaman Karyawan (Kasbon)
+
+**Kepegawaian › Pinjaman Saya** (karyawan) dan **Kelola HR › Pinjaman Karyawan** (HR). Pinjaman dicicil otomatis dari gaji tiap bulan sampai lunas, dan bisa dilunasi lebih cepat secara tunai.
+
+| Tahap | Siapa | Yang terjadi |
+|---|---|---|
+| 1. Pengajuan | Karyawan (web/aplikasi) atau HR atas nama karyawan | Nominal, lama cicilan (1–36 bulan), keperluan. Perkiraan cicilan = nominal ÷ bulan, dibulatkan ke atas ke ribuan. Hanya satu pengajuan yang menunggu per karyawan. |
+| 2. Persetujuan | HR (bukan untuk pinjamannya sendiri) | Menetapkan nominal, **cicilan per bulan** dan **gaji bulan pertama yang dipotong**; halaman menghitung jumlah potongan, cicilan terakhir dan persentase cicilan dari gaji pokok. Penolakan wajib alasan. |
+| 3. Pencairan | Administrator (bisa diberikan ke HR lewat Hak Akses per Role) | Pilih rekening & tanggal; saldo rekening berkurang. Jurnal `LOAN-PJ-…`: **Dr Piutang Karyawan (1107) / Cr Kas-Bank**. Ditolak bila saldo kurang. |
+| 4. Cicilan dari gaji | Otomatis saat penggajian | Slip memuat baris *Cicilan pinjaman PJ-… ke-n (sisa setelah ini Rp …)* sebesar **cicilan atau sisa, mana yang lebih kecil**. Bila gaji bersih tidak cukup, potongan dikurangi sampai gaji bersih Rp0 (tidak minus) dan ditandai "dikurangi". Saat gaji **disetujui**, potongan dicatat sebagai pembayaran pinjaman (bagian jurnal gaji: Cr Piutang Karyawan). |
+| 5. Bayar tunai / transfer | Administrator | Kapan saja, maksimal sebesar sisa: jurnal **Dr Kas-Bank / Cr Piutang Karyawan**, saldo rekening bertambah. |
+| 6. Lunas | Otomatis | Saat sisa = 0 status menjadi **Lunas** dan karyawan mendapat notifikasi. |
+
+**Perhitungan yang ditampilkan** di halaman pinjaman (karyawan & HR):
+- **Sisa = pokok − total semua pembayaran** (potong gaji + tunai), lengkap dengan bilah progres.
+- **Riwayat**: pencairan lalu setiap pembayaran, dengan sisa pinjaman setelah masing-masing.
+- **Rencana cicilan sampai lunas**: mulai bulan potongan berikutnya, cicilan per bulan dan sisa setelahnya; cicilan terakhir menyesuaikan sisa; ditutup tanda **LUNAS** dan perkiraan bulan lunas.
+
+Contoh: pinjaman Rp2.500.000, cicilan Rp1.000.000 mulai gaji November → potong gaji Nov Rp1.000.000 (sisa Rp1.500.000) → bayar tunai Rp500.000 (sisa Rp1.000.000) → potong gaji Des Rp1.000.000 → **Lunas**.
+
+Lainnya:
+- **Ubah cicilan** atau **tunda potongan gaji** sementara dari halaman pinjaman (berlaku untuk penggajian yang dihitung sesudahnya; draf yang ada → Hitung ulang).
+- Gaji yang **dikembalikan ke draf** membatalkan pembayaran dari gaji itu; pinjaman yang sempat lunas kembali berjalan.
+- Pembayaran tunai ditolak selama ada **draf** penggajian yang sudah memuat cicilan pinjaman itu (setujui atau hitung ulang drafnya dulu) agar tidak terpotong dua kali.
+- Mutasi kas pencairan & pembayaran pinjaman terkunci di Kas & Bank.
+- Pinjaman yang belum dicairkan bisa dibatalkan (karyawan saat masih menunggu; HR sampai sebelum pencairan).
+
 ## Slip Gaji Karyawan
 
 **Kepegawaian › Slip Gaji** (atau aplikasi) menampilkan slip setelah gaji disetujui: kehadiran, pendapatan, potongan, gaji bersih dan BPJS yang ditanggung perusahaan. Tombol **Cetak / simpan PDF** memakai fitur cetak browser.
 
 ## API Aplikasi Admin Portal
 
-Di aplikasi Android menu **Absensi & Cuti** (semua role internal; CS & HR langsung membuka menu ini): tab *Absen* (tombol Absen Masuk/Pulang membuka kamera selfie lalu mengambil lokasi GPS — izinkan lokasi & kamera), *Cuti & Izin* (bisa memotret lampiran), *Lembur*, *Slip Gaji*, dan *Persetujuan* khusus HR. Lokasi diambil dari GPS bawaan HP (tanpa Google Play Services); lokasi palsu ditolak server.
+Di aplikasi Android menu **Absensi & Cuti** (semua role internal; CS & HR langsung membuka menu ini): tab *Absen* (tombol Absen Masuk/Pulang membuka kamera selfie lalu mengambil lokasi GPS — izinkan lokasi & kamera), *Cuti & Izin* (bisa memotret lampiran), *Lembur*, *Pinjaman* (ajukan, sisa, riwayat & rencana cicilan), *Slip Gaji*, dan *Persetujuan* khusus HR. Lokasi diambil dari GPS bawaan HP (tanpa Google Play Services); lokasi palsu ditolak server.
 
 Jam boleh diketik `08:00`, `08.00` atau `8:00` (form web & aplikasi diseragamkan ke JJ:MM).
 
@@ -141,6 +169,7 @@ Semua di bawah `/api/v1/admin/hr` dengan token staf (bukan mitra):
 | `GET/POST /leaves`, `POST /leaves/{id}/cancel` | Pengajuan cuti/izin (`leave_type_id`, `start_date`, `end_date`, `reason`, `attachment`) |
 | `GET/POST /overtime`, `POST /overtime/{id}/cancel` | Pengajuan lembur (`date`, `start_time`, `end_time` HH:MM, `reason`) |
 | `GET /payslips`, `GET /payslips/{id}` | Slip gaji yang sudah disetujui |
-| `GET /approvals`, `POST /approvals/leaves/{id}`, `POST /approvals/overtime/{id}` | Khusus HR: `decision` = approve/reject, `note` (wajib saat menolak), `minutes` (lembur) |
+| `GET/POST /loans`, `POST /loans/{id}/cancel` | Pinjaman saya (pokok, dibayar, sisa, riwayat, `schedule` rencana cicilan); ajukan: `amount`, `tenor`, `reason` |
+| `GET /approvals`, `POST /approvals/leaves/{id}`, `POST /approvals/overtime/{id}`, `POST /approvals/loans/{id}` | Khusus HR: `decision` = approve/reject, `note` (wajib saat menolak), `minutes` (lembur); pinjaman: `amount`, `installment`, `start_period` (opsional, bawaan = yang diajukan & bulan ini) |
 
 Role CS & HR kini juga bisa login ke aplikasi (untuk absensi).

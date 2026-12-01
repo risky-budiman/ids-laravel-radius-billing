@@ -397,4 +397,95 @@ class HrModuleTest extends TestCase
         $this->delete(route('bank-transactions.destroy', $trx))->assertSessionHas('error');
         $this->assertNotNull($trx->fresh());
     }
+
+    public function test_employee_loan_from_request_to_paid_off_through_payroll(): void
+    {
+        $this->employee($this->tech, ['base_salary' => 5000000]);
+        $loans = app(\App\Services\Hr\LoanService::class);
+        $receivable = HrSettings::account('hr_acc_employee_receivable');
+        $coa = ChartOfAccount::create(['code' => '1198', 'name' => 'Bank Pinjaman', 'type' => 'asset']);
+        $bank = BankAccount::create(['bank_name' => 'BANK UJI', 'account_name' => 'PT', 'account_number' => '9', 'type' => 'bank', 'balance' => 50000000, 'is_active' => true, 'chart_of_account_id' => $coa->id]);
+
+        // 1. Karyawan mengajukan Rp2.500.000 dicicil 3 bulan
+        $this->actingAs($this->tech)->post(route('my-loans.store'), ['amount' => 2500000, 'tenor' => 3, 'reason' => 'Biaya sekolah'])->assertSessionHas('success');
+        $loan = \App\Models\Hr\EmployeeLoan::firstOrFail();
+        $this->assertSame('pending', $loan->status);
+        $this->assertEquals(834000, $loan->installment);   // ceil(2.500.000 / 3) dibulatkan ke ribuan
+        $this->post(route('my-loans.store'), ['amount' => 100000, 'tenor' => 1, 'reason' => 'x'])->assertSessionHas('error');   // masih ada yang menunggu
+        $this->post(route('hr.loans.approve', $loan), [])->assertForbidden();
+
+        // 2. HR menyetujui cicilan Rp1.000.000 mulai gaji November; pencairan oleh administrator
+        $this->actingAs($this->hr)->post(route('hr.loans.approve', $loan), ['amount' => 2500000, 'installment' => 1000000, 'start_period' => '2026-11'])->assertSessionHas('success');
+        $this->post(route('hr.loans.disburse', $loan), ['bank_account_id' => $bank->id, 'date' => '2026-11-05'])->assertForbidden();
+        $this->actingAs($this->admin)->post(route('hr.loans.disburse', $loan), ['bank_account_id' => $bank->id, 'date' => '2026-11-05'])->assertSessionHas('success');
+        $loan->refresh();
+        $this->assertSame('active', $loan->status);
+        $this->assertEquals(47500000, (float) $bank->fresh()->balance);
+        $j = JournalItem::where('journal_id', $loan->journal_id)->get();
+        $this->assertEquals(2500000, $j->firstWhere('account_id', $receivable)->debit);
+        $this->assertEquals(2500000, $j->firstWhere('account_id', $coa->id)->credit);
+        $this->assertSame(['2026-12', '2027-01', '2027-02'], array_column($loans->schedule($loan), 'period'));   // rencana mulai bulan berjalan
+        $this->delete(route('bank-transactions.destroy', $loan->bank_transaction_id))->assertSessionHas('error');
+
+        // 3. Gaji November memotong cicilan ke-1
+        $this->post(route('hr.payroll.store'), ['period' => '2026-11']);
+        $run = PayrollRun::where('period', '2026-11')->firstOrFail();
+        $line = $run->payslips()->first()->items()->where('code', 'loan_' . $loan->id)->firstOrFail();
+        $this->assertEquals(1000000, $line->amount);
+        $this->assertStringContainsString('ke-1 (sisa setelah ini Rp 1.500.000)', $line->label);
+        $this->post(route('hr.payroll.approve', $run))->assertSessionHas('success');
+        $this->assertEquals(1500000, $loan->fresh()->remaining());
+        $accrual = JournalItem::where('journal_id', $run->fresh()->accrual_journal_id)->get();
+        $this->assertEquals(1000000, $accrual->firstWhere('account_id', $receivable)->credit);
+
+        // 4. Bayar tunai Rp500.000 (melebihi sisa ditolak)
+        $this->post(route('hr.loans.payments.store', $loan), ['amount' => 2000000, 'bank_account_id' => $bank->id, 'date' => '2026-11-28'])->assertSessionHas('error');
+        $this->post(route('hr.loans.payments.store', $loan), ['amount' => 500000, 'bank_account_id' => $bank->id, 'date' => '2026-11-28', 'note' => 'Bonus'])->assertSessionHas('success');
+        $this->assertEquals(1000000, $loan->fresh()->remaining());
+        $this->assertEquals(48000000, (float) $bank->fresh()->balance);
+        $this->assertSame(['2026-12'], array_column($loans->schedule($loan->fresh()), 'period'));
+
+        // 5. Gaji Desember memotong sisa Rp1.000.000 → LUNAS
+        $this->post(route('hr.payroll.store'), ['period' => '2026-12']);
+        $dec = PayrollRun::where('period', '2026-12')->firstOrFail();
+        $this->post(route('hr.payroll.approve', $dec))->assertSessionHas('success');
+        $loan->refresh();
+        $this->assertSame('paid_off', $loan->status);
+        $this->assertEquals(0, $loan->remaining());
+        $this->assertSame([], $loans->schedule($loan));
+        $this->get(route('hr.loans.show', $loan))->assertOk()->assertSee('Lunas');
+
+        // 6. Gaji Desember dikembalikan ke draf → pinjaman berjalan lagi dengan sisa Rp1.000.000
+        $this->post(route('hr.payroll.reopen', $dec))->assertSessionHas('success');
+        $this->assertSame('active', $loan->fresh()->status);
+        $this->assertEquals(1000000, $loan->fresh()->remaining());
+
+        $this->get(route('hr.loans.index'))->assertOk()->assertSee($loan->loan_number);
+        $this->get(route('hr.loans.show', $loan))->assertOk()->assertSee('Rencana cicilan sampai lunas')->assertSee('LUNAS');
+        $this->actingAs($this->tech)->get(route('my-loans.index'))->assertOk()->assertSee('Rp 1.000.000');
+    }
+
+    public function test_loan_deduction_never_makes_net_pay_negative_and_api_flow(): void
+    {
+        $this->employee($this->tech, ['base_salary' => 600000]);
+        Sanctum::actingAs($this->tech);
+        $this->postJson('/api/v1/admin/hr/loans', ['amount' => 3000000, 'tenor' => 3, 'reason' => 'Darurat'])->assertCreated()->assertJsonPath('data.status', 'pending');
+        $loan = \App\Models\Hr\EmployeeLoan::firstOrFail();
+
+        Sanctum::actingAs($this->hr);
+        $this->getJson('/api/v1/admin/hr/approvals')->assertOk()->assertJsonPath('data.loans.0.number', $loan->loan_number);
+        $this->postJson("/api/v1/admin/hr/approvals/loans/{$loan->id}", ['decision' => 'approve', 'start_period' => '2026-11'])->assertOk();
+        $bank = BankAccount::create(['bank_name' => 'KAS', 'account_name' => 'PT', 'account_number' => '3', 'type' => 'cash', 'balance' => 10000000, 'is_active' => true]);
+        app(\App\Services\Hr\LoanService::class)->disburse($loan->fresh(), $bank, '2026-11-02', $this->admin);
+
+        $this->actingAs($this->admin, 'web')->post(route('hr.payroll.store'), ['period' => '2026-11']);
+        $slip = PayrollRun::firstOrFail()->payslips()->with('items')->firstOrFail();
+        $item = $slip->items->firstWhere('code', 'loan_' . $loan->id);
+        $this->assertEquals(0, $slip->net_pay);           // gaji 600.000 habis untuk cicilan, tidak minus
+        $this->assertEquals(600000, $item->amount);
+        $this->assertStringContainsString('dikurangi, gaji tidak cukup', $item->label);
+
+        Sanctum::actingAs($this->tech);
+        $this->getJson('/api/v1/admin/hr/loans')->assertOk()->assertJsonPath('data.0.remaining', 3000000)->assertJsonCount(3, 'data.0.schedule');
+    }
 }

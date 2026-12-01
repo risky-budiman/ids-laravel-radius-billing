@@ -31,10 +31,12 @@ use Illuminate\Support\Facades\DB;
  */
 class PayrollService
 {
+    use PostsJournals;
+
     /** Potongan yang mengurangi beban gaji (bukan piutang). */
     private const ATTENDANCE_DEDUCTIONS = ['late', 'absent'];
 
-    public function __construct(private WorkCalendar $calendar, private SalesCommissionService $commissions)
+    public function __construct(private WorkCalendar $calendar, private SalesCommissionService $commissions, private LoanService $loans)
     {
     }
 
@@ -233,6 +235,14 @@ class PayrollService
             }
         }
 
+        // ---- Cicilan pinjaman karyawan (setelah PPh; dibatasi gaji bersih yang tersisa agar tidak minus)
+        $col = collect($items);
+        $netSoFar = $col->where('type', 'earning')->sum('amount') - $col->where('type', 'deduction')->sum('amount');
+        foreach ($this->loans->payrollDeductions($e->user_id, $month->format('Y-m'), $netSoFar) as $d) {
+            $add('deduction', 'loan_' . $d['loan']->id, "Cicilan pinjaman {$d['loan']->loan_number} ke-{$d['seq']} (sisa setelah ini Rp "
+                . number_format($d['remaining_after'], 0, ',', '.') . ')' . ($d['reduced'] ? ' — dikurangi, gaji tidak cukup' : ''), $d['amount'], false);
+        }
+
         foreach ($co as $code => [$label, $amt]) {
             $add('company', $code, $label, $amt, false);
         }
@@ -372,6 +382,7 @@ class PayrollService
                 ->get()->each(fn ($o) => $o->update(['payslip_id' => $run->payslips->firstWhere('user_id', $o->user_id)?->id]));
 
             $run->update(['status' => 'approved', 'approved_by' => $by->id, 'approved_at' => now(), 'accrual_journal_id' => $journal->id]);
+            $this->loans->postPayroll($run, $by);   // cicilan pinjaman di slip → pembayaran pinjaman
             $run->payslips->each(fn (Payslip $s) => $s->user?->notify(new HrNotification('Slip gaji ' . $run->label(),
                 'Gaji bersih Rp ' . number_format($s->net_pay, 0, ',', '.'), route('my-payslips.show', $s))));
             ActivityLog::log('payroll_approved', 'Menyetujui gaji ' . $run->label() . ': ' . $run->payslips->count() . ' karyawan, bersih Rp ' . number_format($net, 0, ',', '.'), $run);
@@ -397,6 +408,7 @@ class PayrollService
                 $journal->delete();
             }
             SalesWithdrawal::where('payment_method', 'payroll')->where('reference_number', 'PAYROLL-' . $run->period)->delete();
+            $this->loans->unpostPayroll($run);
             OvertimeRequest::whereIn('payslip_id', $run->payslips()->pluck('id'))->update(['payslip_id' => null]);
             $run->update(['status' => 'draft', 'approved_by' => null, 'approved_at' => null, 'accrual_journal_id' => null]);
             ActivityLog::log('payroll_reopened', 'Mengembalikan gaji ' . $run->label() . ' ke draf.', $run);
@@ -480,25 +492,6 @@ class PayrollService
         $acc['commission_payable'] = ChartOfAccount::where('code', '2105')->value('id') ?? $acc['hr_acc_salary_payable'];
 
         return $acc;
-    }
-
-    /** @param  array<int, array{0: int, 1: float}>  $lines  nilai positif = debit, negatif = kredit */
-    private function journal(CarbonImmutable $date, string $reference, string $description, array $lines, User $by): Journal
-    {
-        $journal = Journal::create(['date' => $date->toDateString(), 'reference' => $reference, 'description' => $description, 'created_by' => $by->id]);
-        $merged = [];
-        foreach ($lines as [$account, $amount]) {
-            $merged[$account] = ($merged[$account] ?? 0) + round($amount, 2);
-        }
-        foreach ($merged as $account => $amount) {
-            if (abs($amount) < 0.005) {
-                continue;
-            }
-            JournalItem::create(['journal_id' => $journal->id, 'account_id' => $account,
-                'debit' => $amount > 0 ? $amount : 0, 'credit' => $amount < 0 ? -$amount : 0]);
-        }
-
-        return $journal;
     }
 
     private function pct(string $key): string

@@ -225,6 +225,11 @@ class BankTransactionController extends Controller
         if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
             return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
         }
+        $loanRef = \App\Models\Hr\EmployeeLoan::where('bank_transaction_id', $bankTransaction->id)->value('loan_number')
+            ?? \App\Models\Hr\EmployeeLoanPayment::where('bank_transaction_id', $bankTransaction->id)->first()?->loan?->loan_number;
+        if ($loanRef) {
+            return back()->with('error', "Mutasi ini bagian dari pinjaman karyawan {$loanRef}. Tidak bisa diubah/dihapus di sini.");
+        }
 
         $accounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
         $categories = ChartOfAccount::where('is_active', true)
@@ -292,6 +297,11 @@ class BankTransactionController extends Controller
 
         if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
             return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
+        }
+        $loanRef = \App\Models\Hr\EmployeeLoan::where('bank_transaction_id', $bankTransaction->id)->value('loan_number')
+            ?? \App\Models\Hr\EmployeeLoanPayment::where('bank_transaction_id', $bankTransaction->id)->first()?->loan?->loan_number;
+        if ($loanRef) {
+            return back()->with('error', "Mutasi ini bagian dari pinjaman karyawan {$loanRef}. Tidak bisa diubah/dihapus di sini.");
         }
 
         $accountName = $bankTransaction->bankAccount->bank_name;

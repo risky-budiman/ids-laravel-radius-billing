@@ -233,7 +233,6 @@ return new class extends Migration
             ['name' => 'Tunjangan Transport', 'type' => 'earning', 'calculation' => 'per_day', 'is_taxable' => true, 'in_overtime_base' => false],
             ['name' => 'Uang Makan', 'type' => 'earning', 'calculation' => 'per_day', 'is_taxable' => true, 'in_overtime_base' => false],
             ['name' => 'Tunjangan Komunikasi', 'type' => 'earning', 'calculation' => 'fixed', 'is_taxable' => true, 'in_overtime_base' => false],
-            ['name' => 'Cicilan Kasbon', 'type' => 'deduction', 'calculation' => 'fixed', 'is_taxable' => false, 'in_overtime_base' => false],
         ]);
         DB::table('payroll_components')->update(['is_active' => true, 'created_at' => $now, 'updated_at' => $now]);
     }

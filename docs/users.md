@@ -62,6 +62,7 @@ Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan
 **HR / Personalia** — kepegawaian
 - Harian: Rekap Absensi (siapa belum absen/terlambat), Persetujuan cuti/izin/lembur.
 - Bulanan: Penggajian › buat & periksa draf, lalu minta administrator menyetujui & membayar.
+- Pinjaman karyawan: setujui nominal & cicilan; pencairan dan pembayaran tunai oleh administrator.
 
 **Mitra** — hanya halaman mitranya (pelanggan yang dibawa, komisi, penarikan).
 

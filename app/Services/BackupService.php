@@ -153,6 +153,8 @@ class BackupService
                     'payroll_runs',
                     'payslips',
                     'payslip_items',
+                    'employee_loans',
+                    'employee_loan_payments',
                 ]
             ],
             'whatsapp' => [

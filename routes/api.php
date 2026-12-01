@@ -88,7 +88,11 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
             Route::post('/overtime/{overtime}/cancel', [$hr, 'cancelOvertime']);
             Route::get('/payslips', [$hr, 'payslips']);
             Route::get('/payslips/{payslip}', [$hr, 'payslip']);
+            Route::get('/loans', [$hr, 'loans']);
+            Route::post('/loans', [$hr, 'storeLoan']);
+            Route::post('/loans/{loan}/cancel', [$hr, 'cancelLoan']);
             Route::get('/approvals', [$hr, 'approvals']);
+            Route::post('/approvals/loans/{loan}', [$hr, 'decideLoan']);
             Route::post('/approvals/leaves/{leave}', [$hr, 'decideLeave']);
             Route::post('/approvals/overtime/{overtime}', [$hr, 'decideOvertime']);
         });

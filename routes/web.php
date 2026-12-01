@@ -576,6 +576,9 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
         Route::post('my-overtime', [$self, 'storeOvertime'])->name('my-overtime.store');
         Route::post('my-overtime/{overtime}/cancel', [$self, 'cancelOvertime'])->name('my-overtime.cancel');
         Route::get('my-payslips', [$self, 'payslips'])->name('my-payslips.index');
+        Route::get('my-loans', [$self, 'loans'])->name('my-loans.index');
+        Route::post('my-loans', [$self, 'storeLoan'])->name('my-loans.store');
+        Route::post('my-loans/{loan}/cancel', [$self, 'cancelLoan'])->name('my-loans.cancel');
         Route::get('my-payslips/{payslip}', [$self, 'showPayslip'])->name('my-payslips.show');
         Route::get('hr-files/attendance/{attendance}/{kind}', [$self, 'attendancePhoto'])->whereIn('kind', ['in', 'out'])->name('hr.files.attendance');
         Route::get('hr-files/leave/{leave}', [$self, 'leaveAttachment'])->name('hr.files.leave');
@@ -617,6 +620,20 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             Route::post('payroll/{run}/approve', [$pay, 'approve'])->name('payroll.approve');
             Route::post('payroll/{run}/reopen', [$pay, 'reopen'])->name('payroll.reopen');
             Route::post('payroll/{run}/pay', [$pay, 'pay'])->name('payroll.pay');
+        });
+
+        $loan = \App\Http\Controllers\Hr\LoanController::class;
+        Route::get('loans', [$loan, 'index'])->name('loans.index');
+        Route::post('loans', [$loan, 'store'])->name('loans.store');
+        Route::get('loans/{loan}', [$loan, 'show'])->name('loans.show');
+        Route::post('loans/{loan}/approve', [$loan, 'approve'])->name('loans.approve');
+        Route::post('loans/{loan}/reject', [$loan, 'reject'])->name('loans.reject');
+        Route::post('loans/{loan}/cancel', [$loan, 'cancel'])->name('loans.cancel');
+        Route::post('loans/{loan}/terms', [$loan, 'terms'])->name('loans.terms');
+        // Uang keluar/masuk (pencairan & pembayaran tunai): bawaan administrator, bisa diberikan ke HR di Hak Akses per Role
+        Route::middleware('role:administrator')->group(function () use ($loan) {
+            Route::post('loans/{loan}/disburse', [$loan, 'disburse'])->name('loans.disburse');
+            Route::post('loans/{loan}/payments', [$loan, 'payment'])->name('loans.payments.store');
         });
 
         $set = \App\Http\Controllers\Hr\SettingsController::class;

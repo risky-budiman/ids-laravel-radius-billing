@@ -138,6 +138,43 @@ class SelfServiceController extends Controller
         return back()->with('success', 'Pengajuan lembur dibatalkan.');
     }
 
+    public function loans(Request $request, \App\Services\Hr\LoanService $service)
+    {
+        $loans = \App\Models\Hr\EmployeeLoan::with('payments')->where('user_id', $request->user()->id)->latest()->get();
+
+        return view('hr.self.loans', [
+            'employee' => $request->user()->employee,
+            'loans' => $loans,
+            'schedules' => $loans->mapWithKeys(fn ($l) => [$l->id => $service->schedule($l)]),
+            'maxTenor' => \App\Services\Hr\LoanService::MAX_TENOR,
+        ]);
+    }
+
+    public function storeLoan(Request $request, \App\Services\Hr\LoanService $service)
+    {
+        $data = $request->validate(['amount' => 'required|numeric|min:10000', 'tenor' => 'required|integer|min:1|max:' . \App\Services\Hr\LoanService::MAX_TENOR,
+            'reason' => 'required|string|max:1000']);
+        try {
+            $loan = $service->request($request->user(), (float) $data['amount'], (int) $data['tenor'], $data['reason']);
+        } catch (HrException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Pengajuan pinjaman {$loan->loan_number} terkirim, menunggu persetujuan HR.");
+    }
+
+    public function cancelLoan(Request $request, \App\Models\Hr\EmployeeLoan $loan, \App\Services\Hr\LoanService $service)
+    {
+        abort_unless($loan->user_id === $request->user()->id, 403);
+        try {
+            $service->cancel($request->user(), $loan);
+        } catch (HrException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Pengajuan pinjaman dibatalkan.');
+    }
+
     public function payslips(Request $request)
     {
         return view('hr.self.payslips', [
