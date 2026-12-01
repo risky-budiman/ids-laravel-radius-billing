@@ -14,9 +14,12 @@ Keamanan sistem bergantung pada pengelolaan akun staf dan hak aksesnya.
 | **Kasir** | Penerimaan pembayaran & setoran kas. |
 | **Sales** | Mendaftarkan pelanggan baru. Di data pelanggan hanya mengubah kontak; ganti paket lewat pengajuan; tidak melihat password PPPoE. |
 | **Customer Service (CS)** | Tiket, ubah kontak pelanggan, melihat tagihan & status; ganti paket hanya lewat **pengajuan** yang disetujui admin. |
+| **HR / Personalia** | Data karyawan, rekap & koreksi absensi, persetujuan cuti/izin/lembur, menyusun draf gaji, pengaturan HR. Menyetujui & membayar gaji bawaannya administrator. Tidak mengakses data pelanggan & keuangan. |
 | **Partner / Mitra** | Hanya halaman mitranya sendiri: pelanggan yang dibawa, komisi, saldo & pengajuan penarikan, serta profil. |
 
 Dasbor, data keuangan dan Log Aktivitas hanya tampil untuk role yang berhak (lihat *Dasbor*).
+
+Semua role internal (bukan Mitra) memakai menu **Kepegawaian**: Absensi Saya, Cuti & Izin, Lembur dan Slip Gaji — lihat *Kepegawaian*.
 
 ### Hak Akses per Role (bisa diatur administrator)
 
@@ -55,6 +58,10 @@ Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan
 
 **Customer Service (CS)** — layanan pelanggan
 - Tiket & keluhan, ubah kontak pelanggan, lihat tagihan & status, ajukan ganti paket (disetujui admin).
+
+**HR / Personalia** — kepegawaian
+- Harian: Rekap Absensi (siapa belum absen/terlambat), Persetujuan cuti/izin/lembur.
+- Bulanan: Penggajian › buat & periksa draf, lalu minta administrator menyetujui & membayar.
 
 **Mitra** — hanya halaman mitranya (pelanggan yang dibawa, komisi, penarikan).
 

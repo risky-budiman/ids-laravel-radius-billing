@@ -64,3 +64,6 @@ Schedule::call(function () {
         ]);
     }
 })->hourly();
+
+// Kepegawaian: hari kerja tanpa absen & tanpa cuti ditandai Alpa (bisa dimatikan di Pengaturan HR)
+Schedule::command('hr:mark-absent')->dailyAt('23:55')->withoutOverlapping();

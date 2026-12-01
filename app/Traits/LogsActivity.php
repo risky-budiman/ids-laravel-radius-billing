@@ -48,7 +48,9 @@ trait LogsActivity
             'InventoryItem' => 'barang', 'InventoryCategory' => 'kategori barang', 'BankAccount' => 'rekening',
             'BankTransaction' => 'transaksi kas', 'ChartOfAccount' => 'akun COA', 'Package' => 'paket', 'Gateway' => 'gateway',
             'Setting' => 'pengaturan', 'Tax' => 'pajak', 'FixedAsset' => 'aset tetap', 'PartnerWithdrawal' => 'penarikan mitra',
-            'SalesWithdrawal' => 'penarikan sales',
+            'SalesWithdrawal' => 'penarikan sales', 'Employee' => 'data karyawan', 'LeaveRequest' => 'pengajuan cuti/izin',
+            'OvertimeRequest' => 'pengajuan lembur', 'PayrollRun' => 'penggajian', 'WorkSchedule' => 'jadwal kerja',
+            'OfficeLocation' => 'lokasi kantor', 'LeaveType' => 'jenis cuti', 'PayrollComponent' => 'komponen gaji', 'Holiday' => 'hari libur',
         ][class_basename($this)] ?? class_basename($this);
     }
 

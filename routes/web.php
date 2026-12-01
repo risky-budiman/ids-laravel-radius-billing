@@ -79,7 +79,7 @@ Route::post('/webhooks/moota', [\App\Http\Controllers\PaymentWebhookController::
 
 
 
-Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknisi,kasir,sales,cs'])->group(function () {
+Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknisi,kasir,sales,cs,hr'])->group(function () {
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
     // RADIUS Session Management
@@ -511,8 +511,8 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     // Shared Utility APIs (Auth only)
     Route::get('api/regions/{region}/stos', [\App\Http\Controllers\LocationDataController::class, 'apiStos']);
     Route::get('api/stos/{sto}/stbs', [\App\Http\Controllers\LocationDataController::class, 'apiStbs']);
-    Route::get('api/search', [\App\Http\Controllers\SearchController::class, 'apiSearch'])->name('api.search');
-    Route::get('api/customers/lookup', [\App\Http\Controllers\SearchController::class, 'customerLookup'])->middleware('throttle:120,1')->name('api.customers.lookup');
+    Route::get('api/search', [\App\Http\Controllers\SearchController::class, 'apiSearch'])->middleware('role:administrator,admin,teknisi,kasir,sales,cs')->name('api.search');
+    Route::get('api/customers/lookup', [\App\Http\Controllers\SearchController::class, 'customerLookup'])->middleware(['role:administrator,admin,teknisi,kasir,sales,cs', 'throttle:120,1'])->name('api.customers.lookup');
     Route::get('api/notifications', [\App\Http\Controllers\NotificationController::class, 'feed'])->name('api.notifications');
     Route::post('api/notifications/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('api.notifications.read');
     // Halaman Notifikasi (semua staf; hanya notifikasi milik sendiri)
@@ -561,6 +561,80 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
 
     // Documentation System
     Route::get('/docs/{page?}', [\App\Http\Controllers\DocsController::class, 'index'])->name('docs.index');
+
+    // ==================== KEPEGAWAIAN (absensi, cuti/izin, lembur, penggajian) ====================
+    // Layanan mandiri: semua karyawan internal (bukan mitra)
+    Route::middleware('role:administrator,admin,teknisi,kasir,sales,cs,hr')->group(function () {
+        $self = \App\Http\Controllers\Hr\SelfServiceController::class;
+        Route::get('my-attendance', [$self, 'attendance'])->name('my-attendance.index');
+        Route::post('my-attendance/check-in', [$self, 'checkIn'])->middleware('throttle:10,1')->name('my-attendance.check-in');
+        Route::post('my-attendance/check-out', [$self, 'checkOut'])->middleware('throttle:10,1')->name('my-attendance.check-out');
+        Route::get('my-leaves', [$self, 'leaves'])->name('my-leaves.index');
+        Route::post('my-leaves', [$self, 'storeLeave'])->name('my-leaves.store');
+        Route::post('my-leaves/{leave}/cancel', [$self, 'cancelLeave'])->name('my-leaves.cancel');
+        Route::get('my-overtime', [$self, 'overtime'])->name('my-overtime.index');
+        Route::post('my-overtime', [$self, 'storeOvertime'])->name('my-overtime.store');
+        Route::post('my-overtime/{overtime}/cancel', [$self, 'cancelOvertime'])->name('my-overtime.cancel');
+        Route::get('my-payslips', [$self, 'payslips'])->name('my-payslips.index');
+        Route::get('my-payslips/{payslip}', [$self, 'showPayslip'])->name('my-payslips.show');
+        Route::get('hr-files/attendance/{attendance}/{kind}', [$self, 'attendancePhoto'])->whereIn('kind', ['in', 'out'])->name('hr.files.attendance');
+        Route::get('hr-files/leave/{leave}', [$self, 'leaveAttachment'])->name('hr.files.leave');
+    });
+
+    // Pengelolaan HR: role HR & administrator
+    Route::middleware('role:administrator,hr')->prefix('hr')->name('hr.')->group(function () {
+        $emp = \App\Http\Controllers\Hr\EmployeeController::class;
+        Route::get('employees', [$emp, 'index'])->name('employees.index');
+        Route::get('employees/{user}', [$emp, 'edit'])->name('employees.edit');
+        Route::put('employees/{user}', [$emp, 'update'])->name('employees.update');
+
+        $att = \App\Http\Controllers\Hr\AttendanceController::class;
+        Route::get('attendance', [$att, 'index'])->name('attendance.index');
+        Route::get('attendance/user/{user}', [$att, 'show'])->name('attendance.show');
+        Route::post('attendance', [$att, 'save'])->name('attendance.save');
+
+        $apr = \App\Http\Controllers\Hr\ApprovalController::class;
+        Route::get('approvals', [$apr, 'index'])->name('approvals.index');
+        Route::post('leaves/{leave}/approve', [$apr, 'approveLeave'])->name('leaves.approve');
+        Route::post('leaves/{leave}/reject', [$apr, 'rejectLeave'])->name('leaves.reject');
+        Route::post('leaves/{leave}/cancel', [$apr, 'cancelLeave'])->name('leaves.cancel');
+        Route::post('overtime/{overtime}/approve', [$apr, 'approveOvertime'])->name('overtime.approve');
+        Route::post('overtime/{overtime}/reject', [$apr, 'rejectOvertime'])->name('overtime.reject');
+        Route::post('overtime/{overtime}/cancel', [$apr, 'cancelOvertime'])->name('overtime.cancel');
+
+        $pay = \App\Http\Controllers\Hr\PayrollController::class;
+        Route::get('payroll', [$pay, 'index'])->name('payroll.index');
+        Route::post('payroll', [$pay, 'store'])->name('payroll.store');
+        Route::get('payroll/{run}', [$pay, 'show'])->name('payroll.show');
+        Route::get('payroll/{run}/export', [$pay, 'export'])->name('payroll.export');
+        Route::post('payroll/{run}/regenerate', [$pay, 'regenerate'])->name('payroll.regenerate');
+        Route::delete('payroll/{run}', [$pay, 'destroy'])->name('payroll.destroy');
+        Route::get('payslips/{payslip}', [$pay, 'slip'])->name('payroll.slip');
+        Route::post('payslips/{payslip}/items', [$pay, 'addItem'])->name('payroll.items.store');
+        Route::delete('payslips/{payslip}/items/{item}', [$pay, 'removeItem'])->name('payroll.items.destroy');
+        // Menyetujui (menjurnal) & membayar gaji: bawaan hanya administrator; bisa diberikan ke HR di Hak Akses per Role
+        Route::middleware('role:administrator')->group(function () use ($pay) {
+            Route::post('payroll/{run}/approve', [$pay, 'approve'])->name('payroll.approve');
+            Route::post('payroll/{run}/reopen', [$pay, 'reopen'])->name('payroll.reopen');
+            Route::post('payroll/{run}/pay', [$pay, 'pay'])->name('payroll.pay');
+        });
+
+        $set = \App\Http\Controllers\Hr\SettingsController::class;
+        Route::get('settings', [$set, 'index'])->name('settings');
+        Route::put('settings', [$set, 'update'])->name('settings.update');
+        Route::post('settings/schedules', [$set, 'saveSchedule'])->name('settings.schedules.store');
+        Route::put('settings/schedules/{schedule}', [$set, 'saveSchedule'])->name('settings.schedules.update');
+        Route::delete('settings/schedules/{schedule}', [$set, 'deleteSchedule'])->name('settings.schedules.destroy');
+        Route::post('settings/offices', [$set, 'saveOffice'])->name('settings.offices.store');
+        Route::put('settings/offices/{office}', [$set, 'saveOffice'])->name('settings.offices.update');
+        Route::delete('settings/offices/{office}', [$set, 'deleteOffice'])->name('settings.offices.destroy');
+        Route::post('settings/leave-types', [$set, 'saveLeaveType'])->name('settings.leave-types.store');
+        Route::put('settings/leave-types/{leaveType}', [$set, 'saveLeaveType'])->name('settings.leave-types.update');
+        Route::post('settings/components', [$set, 'saveComponent'])->name('settings.components.store');
+        Route::put('settings/components/{component}', [$set, 'saveComponent'])->name('settings.components.update');
+        Route::post('settings/holidays', [$set, 'saveHoliday'])->name('settings.holidays.store');
+        Route::delete('settings/holidays/{holiday}', [$set, 'deleteHoliday'])->name('settings.holidays.destroy');
+    });
 
     // System Backup & Restore (Administrator Only)
     Route::middleware('role:administrator')->prefix('backup')->name('backup.')->group(function () {

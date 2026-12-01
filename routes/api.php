@@ -72,6 +72,27 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
         Route::get('/profile', [AdminAuthController::class, 'profile']);
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
+        // Kepegawaian: absensi, cuti/izin, lembur, slip gaji (semua karyawan internal, bukan mitra);
+        // persetujuan dicek per aksi dengan hak akses rute web hr.* (bawaan HR & administrator)
+        Route::middleware('admin.role:administrator,admin,teknisi,kasir,sales,cs,hr')->prefix('hr')->group(function () {
+            $hr = \App\Http\Controllers\Api\v1\Admin\HrController::class;
+            Route::get('/me', [$hr, 'me']);
+            Route::post('/attendance/check-in', [$hr, 'checkIn'])->middleware('throttle:10,1');
+            Route::post('/attendance/check-out', [$hr, 'checkOut'])->middleware('throttle:10,1');
+            Route::get('/attendance', [$hr, 'attendance']);
+            Route::get('/leaves', [$hr, 'leaves']);
+            Route::post('/leaves', [$hr, 'storeLeave']);
+            Route::post('/leaves/{leave}/cancel', [$hr, 'cancelLeave']);
+            Route::get('/overtime', [$hr, 'overtime']);
+            Route::post('/overtime', [$hr, 'storeOvertime']);
+            Route::post('/overtime/{overtime}/cancel', [$hr, 'cancelOvertime']);
+            Route::get('/payslips', [$hr, 'payslips']);
+            Route::get('/payslips/{payslip}', [$hr, 'payslip']);
+            Route::get('/approvals', [$hr, 'approvals']);
+            Route::post('/approvals/leaves/{leave}', [$hr, 'decideLeave']);
+            Route::post('/approvals/overtime/{overtime}', [$hr, 'decideOvertime']);
+        });
+
         // Customers (Fase 3) — operasional
         Route::middleware('admin.role:administrator,admin,teknisi,sales')->group(function () {
             Route::get('/customers/form-data', [AdminCustomerController::class, 'formData']);

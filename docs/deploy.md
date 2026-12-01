@@ -26,7 +26,7 @@ php artisan optimize:clear && php artisan optimize
 
 | Proses | Cara | Kegunaan |
 |---|---|---|
-| **Jadwal** | cron tiap menit: `* * * * * cd /path/app && php artisan schedule:run >> /dev/null 2>&1` | Billing 00:01, pengingat 09:00, backup 02:30, SLA tiket, masa tenggang aktivasi, sinkron pemakaian, NOC, **impor pelanggan besar** (antrean `imports`). |
+| **Jadwal** | cron tiap menit: `* * * * * cd /path/app && php artisan schedule:run >> /dev/null 2>&1` | Billing 00:01, pengingat 09:00, backup 02:30, SLA tiket, masa tenggang aktivasi, sinkron pemakaian, NOC, **impor pelanggan besar** (antrean `imports`), **Alpa otomatis** absensi 23:55. |
 | **Worker antrean** | supervisor: `php artisan queue:work --sleep=3 --tries=3 --max-time=3600` | Pembuatan invoice & isolir dari billing harian, pesan WhatsApp (tagihan, tiket ke grup), pindai OLT, catatan Pekerjaan di OLT. |
 
 > **Sebelum menyalakan worker pertama kali**, cek tumpukan job lama: `SELECT COUNT(*), FROM_UNIXTIME(MIN(created_at)) FROM jobs;`. Bila ada job lama (mis. pesan WhatsApp berminggu-minggu lalu), putuskan dulu — hapus job yang sudah basi agar pelanggan tidak menerima pesan lama — baru jalankan worker.
@@ -47,6 +47,7 @@ php artisan optimize:clear && php artisan optimize
 - [ ] **Fitur Opsional** (denda keterlambatan, gabung invoice, stop tagihan isolir, kunci sesi): semua **nonaktif** setelah update; aktifkan seperlunya di `Pengaturan & Keamanan › Fitur Opsional` (lihat `docs/billing.md`). Kunci sesi butuh scheduler (`schedule:run` tiap menit) yang memang sudah wajib.
 - [ ] **Data perusahaan**: NPWP & catatan kaki invoice di `Invoice & Portal`.
 - [ ] **Penautan ONU**: NOC Center › Sinkron ONU, lalu periksa *Penautan ONU* (usulan) agar pelanggan lama tertaut ke OLT.
+- [ ] **Kepegawaian (v1.10.0)**: buat akun role *HR*, isi `Pengaturan HR` (jadwal, lokasi kantor, hari libur, tarif BPJS, akun jurnal) lalu `Data Karyawan`. Sebelum data karyawan diisi, Alpa otomatis tidak menandai siapa pun. Data HR ikut modul backup *Kepegawaian & Penggajian*; foto absen & lampiran cuti tersimpan di `storage/app/private` (tidak ikut backup aplikasi) — ikutkan dalam backup server.
 - [ ] **Jalur kabel (opsional)**: isi server OSRM di `Peta Pelanggan › Pengaturan jalur` bila ingin tombol *Ikuti jalan*; tanpa itu jalur digambar manual.
 
 ## Update dari Versi Lama (mis. v1.5.65 → versi terbaru)

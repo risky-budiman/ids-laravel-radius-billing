@@ -17,7 +17,7 @@ class DocsController extends Controller
         'Mulai' => ['introduction', 'dashboard'],
         'Pelanggan & Layanan' => ['customers', 'broadband', 'billing', 'ticketing'],
         'Keuangan' => ['accounting', 'reports'],
-        'Operasional' => ['network', 'inventory', 'users', 'settings'],
+        'Operasional' => ['network', 'inventory', 'users', 'hr', 'settings'],
         'Teknis & Server' => ['troubleshooting', 'deploy', 'api-wizard-aktivasi-dismantle'],
     ];
 
@@ -27,6 +27,7 @@ class DocsController extends Controller
         'troubleshooting' => 'Troubleshooting',
         'api-wizard-aktivasi-dismantle' => 'API Wizard Aktivasi',
         'deploy' => 'Deploy & Server',
+        'hr' => 'Kepegawaian',
     ];
 
     public function index(string $page = 'introduction')

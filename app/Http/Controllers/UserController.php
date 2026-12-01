@@ -148,7 +148,7 @@ class UserController extends Controller
     /** "Juga sales" hanya untuk staf internal; mitra (pihak luar) & sales (sudah sales) tidak. */
     private static function canBeAlsoSales(?string $role): bool
     {
-        return in_array($role, [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_CS], true);
+        return in_array($role, [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_CS, User::ROLE_HR], true);
     }
 
     public function toggleStatus(User $user)

@@ -11,9 +11,10 @@
         'kasir' => ['Penerimaan uang: pembayaran invoice, kas & setoran kasir.', 'bg-emerald-500'],
         'sales' => ['Penjualan: mendaftarkan pelanggan & memantau komisi referal.', 'bg-sky-500'],
         'cs' => ['Layanan pelanggan: tiket, kontak & status; ganti paket lewat pengajuan.', 'bg-violet-500'],
+        'hr' => ['HR / personalia: data karyawan, rekap absensi, persetujuan cuti/izin/lembur & penyusunan gaji.', 'bg-pink-500'],
         'mitra' => ['Pihak luar (reseller): hanya pelanggan miliknya & komisi mitra.', 'bg-slate-500'],
     ];
-    $internal = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_CS];
+    $internal = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_CS, User::ROLE_HR];
     $salesOn = (bool) old('is_sales', $user?->is_sales ?? false);
     $section = 'rounded-xl border border-surface-200 bg-white dark:border-surface-800 dark:bg-surface-900';
 @endphp

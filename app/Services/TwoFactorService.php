@@ -15,7 +15,7 @@ class TwoFactorService
 {
     public const REQUIRED_KEY = 'two_factor_required_roles';
     public const RECOVERY_COUNT = 8;
-    public const STAFF_ROLES = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_SALES, User::ROLE_CS];
+    public const STAFF_ROLES = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_SALES, User::ROLE_CS, User::ROLE_HR];
 
     public static function issuer(): string
     {

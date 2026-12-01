@@ -49,6 +49,8 @@ class User extends Authenticatable
     const ROLE_CUSTOMER = 'customer';
     /** Customer Service: tiket, data kontak, lihat tagihan & status; ganti paket hanya lewat pengajuan. */
     const ROLE_CS = 'cs';
+    /** HR / Personalia: data karyawan, absensi, persetujuan cuti/izin/lembur dan penyusunan gaji. */
+    const ROLE_HR = 'hr';
 
     /** Role akun staf yang bisa dibuat/diubah (web & API) beserta labelnya. */
     const STAFF_ROLES = [
@@ -58,6 +60,7 @@ class User extends Authenticatable
         self::ROLE_KASIR => 'Kasir',
         self::ROLE_SALES => 'Sales',
         self::ROLE_CS => 'Customer Service (CS)',
+        self::ROLE_HR => 'HR / Personalia',
         self::ROLE_MITRA => 'Partner / Mitra',
     ];
 
@@ -99,11 +102,26 @@ class User extends Authenticatable
     /** Penanda "juga sales" hanya berlaku untuk staf internal (bukan mitra/pelanggan). */
     public function hasSalesFlag(): bool
     {
-        return (bool) $this->is_sales && in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_CS], true);
+        return (bool) $this->is_sales && in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_CS, self::ROLE_HR], true);
     }
     public function isMitra(): bool { return $this->role === self::ROLE_MITRA; }
     public function isCustomer(): bool { return $this->role === self::ROLE_CUSTOMER; }
     public function isCs(): bool { return $this->role === self::ROLE_CS; }
+    public function isHr(): bool { return $this->role === self::ROLE_HR; }
+
+    /** Pengelola kepegawaian: HR dan administrator. */
+    public function isHrManager(): bool { return in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_HR], true); }
+
+    /** Karyawan internal yang absen & digaji (bukan mitra/pelanggan). */
+    public function isEmployeeRole(): bool
+    {
+        return in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_SALES, self::ROLE_CS, self::ROLE_HR], true);
+    }
+
+    public function employee()
+    {
+        return $this->hasOne(\App\Models\Hr\Employee::class);
+    }
 
     /**
      * Relationship to active sessions

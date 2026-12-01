@@ -8,9 +8,10 @@
         'kasir' => ['bg-emerald-500', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'],
         'sales' => ['bg-sky-500', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
         'cs' => ['bg-violet-500', 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'],
+        'hr' => ['bg-pink-500', 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300'],
         'mitra' => ['bg-slate-500', 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300'],
     ];
-    $roleLabel = fn ($r) => ['cs' => 'CS', 'mitra' => 'Mitra'][$r] ?? (User::STAFF_ROLES[$r] ?? $r);
+    $roleLabel = fn ($r) => ['cs' => 'CS', 'hr' => 'HR', 'mitra' => 'Mitra'][$r] ?? (User::STAFF_ROLES[$r] ?? $r);
     $initials = fn ($name) => mb_strtoupper(collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('')) ?: '?';
     $filtered = $role || $status || $q;
     $tfaPct = $stats['active'] ? (int) round($stats['two_factor'] / $stats['active'] * 100) : 0;

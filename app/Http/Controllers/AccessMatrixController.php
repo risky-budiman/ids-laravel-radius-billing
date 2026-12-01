@@ -26,7 +26,7 @@ class AccessMatrixController extends Controller
         'inventory' => 'Inventaris', 'purchase-orders' => 'Purchase order', 'fixed-assets' => 'Aset tetap',
         'partners' => 'Mitra', 'sales' => 'Sales', 'admin' => 'Komisi sales', 'users' => 'Staf', 'access' => 'Hak akses',
         'settings' => 'Pengaturan', 'whatsapp-logs' => 'Log WhatsApp', 'whatsapp-broadcast' => 'Broadcast WhatsApp',
-        'changelog' => 'Catatan rilis', 'docs' => 'Dokumentasi', 'profile' => 'Profil', 'map' => 'Peta pelanggan',
+        'changelog' => 'Catatan rilis', 'hr' => 'Kepegawaian (HR & penggajian)', 'my-attendance' => 'Absensi saya', 'my-leaves' => 'Cuti & izin saya', 'my-overtime' => 'Lembur saya', 'my-payslips' => 'Slip gaji saya', 'docs' => 'Dokumentasi', 'profile' => 'Profil', 'map' => 'Peta pelanggan',
         'installation-reports' => 'Berita acara instalasi', 'backups' => 'Backup', 'backup' => 'Backup & restore',
         'import' => 'Import/Export', 'radius' => 'RADIUS (putus sesi massal)', 'sales-commissions' => 'Komisi sales',
         'suppliers' => 'Pemasok', 'bank-statement' => 'Rekening koran', 'server-logs' => 'Log server',

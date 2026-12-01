@@ -135,6 +135,26 @@ class BackupService
                     'sales_withdrawals',
                 ]
             ],
+            'hr' => [
+                'name' => 'Kepegawaian & Penggajian',
+                'description' => 'Data karyawan, jadwal, lokasi kantor, absensi, cuti/izin, lembur & slip gaji (foto absen tidak ikut)',
+                'icon' => 'user-group',
+                'tables' => [
+                    'work_schedules',
+                    'office_locations',
+                    'holidays',
+                    'employees',
+                    'payroll_components',
+                    'employee_components',
+                    'leave_types',
+                    'leave_requests',
+                    'overtime_requests',
+                    'attendances',
+                    'payroll_runs',
+                    'payslips',
+                    'payslip_items',
+                ]
+            ],
             'whatsapp' => [
                 'name' => 'WhatsApp Gateway',
                 'description' => 'Template pesan broadcast & riwayat pengiriman pesan WhatsApp',

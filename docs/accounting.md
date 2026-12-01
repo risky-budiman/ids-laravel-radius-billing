@@ -34,7 +34,8 @@ Saat **Catat Pengeluaran**, pilih akun **rincian** (5101 dst.), bukan akun induk
 | Keterangan transaksi | Akun |
 |---|---|
 | Tagihan bandwidth / upstream / IP transit | 5101 Beban Bandwidth |
-| Gaji, honor, THR, lembur | 5102 Beban Gaji |
+| Gaji, honor, THR, lembur — **bila tidak lewat menu Penggajian** (gaji dari Penggajian dijurnal otomatis; jangan dicatat lagi) | 5102 Beban Gaji |
+| Setoran BPJS / PPh 21 dari penggajian | 2107 Utang BPJS / 2108 Utang PPh 21 (melunasi utang, bukan beban baru) |
 | Listrik kantor & POP, token listrik | 5103 Beban Listrik |
 | Sewa kantor, lahan/tiang POP; materai & biaya dokumen kontrak sewa | 5104 Beban Sewa |
 | BBM, top up saldo operasional tim lapangan, service kendaraan operasional, makan/uang jalan lapangan | 5105 Beban Operasional Lapangan |
@@ -61,6 +62,7 @@ Fitur opsional (`docs/billing.md` › Fitur Opsional): denda ditambahkan lewat j
 - **Barang masuk** (dibayar dari rekening / hutang supplier), **pemasangan modem & material**, **penyusutan aset tetap** — lihat `docs/inventory.md`.
 - **Transaksi Kas & Bank**: pemasukan, pengeluaran, transfer antar rekening dan **setoran kasir**.
 - **Komisi sales/mitra** & penarikannya.
+- **Penggajian**: saat disetujui `PAYROLL-YYYY-MM` (Beban Gaji, Beban BPJS Perusahaan, komisi 2105 / Utang Gaji, Utang BPJS, Utang PPh 21, Piutang Karyawan) dan saat dibayar `PAYROLL-PAY-YYYY-MM` (Utang Gaji / Kas-Bank) — lihat `docs/hr.md`.
 
 Jurnal manual dibuat di **Jurnal Umum** untuk transaksi lain (penyesuaian, biaya yang tidak lewat Kas & Bank).
 
