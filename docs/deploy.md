@@ -29,7 +29,27 @@ php artisan optimize:clear && php artisan optimize
 | **Jadwal** | cron tiap menit: `* * * * * cd /path/app && php artisan schedule:run >> /dev/null 2>&1` | Billing 00:01, pengingat 09:00, backup 02:30, SLA tiket, masa tenggang aktivasi, sinkron pemakaian, NOC, **impor pelanggan besar** (antrean `imports`), **Alpa otomatis** absensi 23:55. |
 | **Worker antrean** | supervisor: `php artisan queue:work --sleep=3 --tries=3 --max-time=3600` | Pembuatan invoice & isolir dari billing harian, pesan WhatsApp (tagihan, tiket ke grup), pindai OLT, catatan Pekerjaan di OLT. |
 
-> **Sebelum menyalakan worker pertama kali**, cek tumpukan job lama: `SELECT COUNT(*), FROM_UNIXTIME(MIN(created_at)) FROM jobs;`. Bila ada job lama (mis. pesan WhatsApp berminggu-minggu lalu), putuskan dulu — hapus job yang sudah basi agar pelanggan tidak menerima pesan lama — baru jalankan worker.
+> **Sebelum menyalakan worker pertama kali** (keputusan 02/12: hapus job lama, lalu jalankan):
+> 1. `php artisan queue:prune-stale` — laporan job yang lebih tua dari 24 jam per jenis (pesan WhatsApp, tiket ke grup, pindai OLT). Ubah batas dengan `--hours=48`.
+> 2. `php artisan queue:prune-stale --apply` — hapus job basi itu saja; job yang baru dibuat (< 24 jam) tetap diproses. Jangan pakai `queue:clear` (menghapus semuanya).
+> 3. Pasang worker dengan supervisor, lalu cek `sudo supervisorctl status` = `RUNNING`.
+
+Contoh `/etc/supervisor/conf.d/radius-worker.conf` (ganti `/path/app` dan user web server):
+
+```ini
+[program:radius-worker]
+command=php /path/app/artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600
+directory=/path/app
+user=www-data
+numprocs=1
+autostart=true
+autorestart=true
+stopwaitsecs=3600
+redirect_stderr=true
+stdout_logfile=/path/app/storage/logs/worker.log
+```
+
+Antrean `imports` (impor pelanggan besar) sengaja tidak diambil worker ini: sudah dijalankan jadwal dengan `--tries=1` agar impor tidak terulang. Lalu `sudo supervisorctl reread && sudo supervisorctl update`. Setiap deploy: `php artisan queue:restart` agar worker memuat kode baru.
 
 ## 4. Setelah Deploy
 
@@ -43,7 +63,7 @@ php artisan optimize:clear && php artisan optimize
 - [ ] **OTP portal**: uji kirim kode lewat gateway produksi sebelum mengaktifkannya (`Invoice & Portal`).
 - [ ] **OLT HSGQ**: isi *Akses web OLT* di Ubah OLT agar allow/reboot/ubah ONU tersedia; ganti community SNMP bawaan dan batasi SNMP ke IP server billing.
 - [ ] **GenieACS**: pasang login NBI lewat nginx + batasi IP (contoh di `docs/network.md`), lalu isi di `Integrasi › Server GenieACS` dan klik **Tes**.
-- [ ] **Bot NOC**: atur interval pemantauan di `Integrasi › Bot NOC` bila peringatan OLT/ONU diinginkan.
+- [ ] **Bot NOC**: pemantauan otomatis berjalan tiap **15 menit** setelah migrasi v1.18.0 (kecuali interval pernah diatur). Cek `Integrasi › Bot NOC` = 15 menit dan isi Telegram/WhatsApp NOC agar peringatan terkirim.
 - [ ] **Fitur Opsional** (denda keterlambatan, gabung invoice, stop tagihan isolir, kunci sesi): semua **nonaktif** setelah update; aktifkan seperlunya di `Pengaturan & Keamanan › Fitur Opsional` (lihat `docs/billing.md`). Kunci sesi butuh scheduler (`schedule:run` tiap menit) yang memang sudah wajib.
 - [ ] **Data perusahaan**: NPWP & catatan kaki invoice di `Invoice & Portal`.
 - [ ] **Penautan ONU**: NOC Center › Sinkron ONU, lalu periksa *Penautan ONU* (usulan) agar pelanggan lama tertaut ke OLT.
@@ -77,7 +97,7 @@ Migrasi yang mengisi/mengubah data lama: template invoice bawaan yang belum diub
 2. *Pengaturan Isolir › Isolir otomatis* = **Nonaktif**; `php artisan app:process-billing --dry-run`.
 3. *Integrasi*: kredensial webhook Moota (Webhook Secret Token / api_token), Midtrans, Xendit, Duitku terisi; **satu pembayaran percobaan**. Transfer Moota yang tidak jelas kini menunggu di *Keuangan › Mutasi Bank*.
 4. Pengingat tagihan WA H-3 / H-1 / hari H mulai 09:00 — periksa *Template Pesan › Pengingat Tagihan*.
-5. Antrean: buang job basi (`php artisan queue:clear`) **sebelum** worker berjalan; bila `QUEUE_CONNECTION` = `database`/`redis`, worker (supervisor, bagian 3) wajib hidup.
+5. Antrean: buang job basi (`php artisan queue:prune-stale`, lalu `--apply`) **sebelum** worker berjalan; bila `QUEUE_CONNECTION` = `database`/`redis`, worker (supervisor, bagian 3) wajib hidup.
 6. Uji login satu staf per role; aktifkan 2FA di akun Administrator.
 
 **Minggu pertama (bertahap):** aktifkan isolir otomatis setelah daftar penunggak dibereskan (+ mode isolir & skrip MikroTik, masa tenggang); sesuaikan *Hak Akses per Role*; OLT HSGQ (akses web), Sinkron ONU + *Penautan ONU*; Bot NOC (OLT/ONU/router); GenieACS NBI; rekonsiliasi bank; penyusutan (akun akumulasi ke 1290, lalu aktifkan); opsional: dismantle otomatis, BA instalasi, masa simpan log, backup luar server, OSRM peta; NPWP; `customers:recover-edit-bug`. Wajibkan 2FA per role **setelah** aplikasi mobile staf mendukung field `code`.

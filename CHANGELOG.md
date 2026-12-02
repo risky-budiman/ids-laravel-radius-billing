@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.18.0] - 2026-12-02
+
+### Fitur baru
+- **ops:** Queue:prune-stale for old jobs; OLT monitor every 15 minutes by default
+
 ## [v1.17.0] - 2026-12-02
 
 ### Fitur baru

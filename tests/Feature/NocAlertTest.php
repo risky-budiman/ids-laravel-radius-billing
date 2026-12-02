@@ -124,8 +124,13 @@ class NocAlertTest extends TestCase
         $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'noc:monitor'));
         $this->assertNotNull($event);
 
+        // Bawaan 15 menit (migrasi keputusan 02/12)
         $this->travelTo(now()->setTime(10, 15));
-        $this->assertFalse($event->filtersPass($this->app), 'bawaan nonaktif');
+        $this->assertTrue($event->filtersPass($this->app), 'bawaan 15 menit');
+
+        Setting::updateOrCreate(['key' => 'noc_monitor_interval'], ['value' => '0']);
+        Cache::forget('app_settings');
+        $this->assertFalse($event->filtersPass($this->app), 'nonaktif');
 
         Setting::updateOrCreate(['key' => 'noc_monitor_interval'], ['value' => '15']);
         Cache::forget('app_settings');

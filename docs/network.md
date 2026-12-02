@@ -159,7 +159,7 @@ Satu form untuk tambah & ubah: Identitas (nama, tipe, IP, lokasi, koordinat + Li
 
 > **Lokasi:** `Pengaturan > Integrasi > NOC Bot` → *Pemantauan otomatis OLT & peringatan*
 
-**Bawaan: Nonaktif.** Bila diaktifkan (setiap 5/10/15/30/60 menit; butuh cron `schedule:run`):
+**Bawaan: setiap 15 menit** sejak v1.18.0 (instalasi yang belum pernah mengatur interval); pilihan lain 5/10/30/60 menit atau Nonaktif. Butuh cron `schedule:run`. Peringatan baru terkirim setelah Telegram/WhatsApp NOC diisi. Saat berjalan:
 - status & sinyal semua ONU dibaca per port PON (sama dengan Sinkron ONU) dan grafik riwayat sinyal terisi;
 - peringatan dikirim ke **Telegram** dan/atau **WhatsApp** (nomor atau grup) yang diisi di halaman yang sama:
   - **OLT mati** — sekali, lalu **OLT kembali online** saat pulih;
