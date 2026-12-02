@@ -115,7 +115,9 @@ class BankAccountController extends Controller
 
     public function update(Request $request, BankAccount $bankAccount)
     {
-        $request->validate([
+        // Hanya kolom tervalidasi: saldo hanya berubah lewat transaksi (dulu $request->all() bisa menimpa saldo
+        // sehingga saldo tidak lagi sama dengan total mutasi)
+        $validated = $request->validate([
             'bank_name' => 'required|string|max:255',
             'account_name' => 'required|string|max:255',
             'account_number' => 'nullable|string|max:255',
@@ -126,7 +128,7 @@ class BankAccountController extends Controller
             'is_active' => 'required|boolean',
         ]);
 
-        $bankAccount->update($request->all());
+        $bankAccount->update($validated);
 
         return redirect()->route('bank-accounts.index')->with('success', 'Data rekening berhasil diperbarui.');
     }

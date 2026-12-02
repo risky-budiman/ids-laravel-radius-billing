@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.18.1] - 2026-12-02
+
+### Perbaikan
+- **finance:** Editing a bank account can no longer overwrite its balance
+
 ## [v1.18.0] - 2026-12-02
 
 ### Fitur baru
