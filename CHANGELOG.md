@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.21.1] - 2026-12-02
+
+### Peningkatan
+- **api:** How the Admin-Portal app uses the activation, BA and dismantle endpoints
+
 ## [v1.21.0] - 2026-12-02
 
 ### Fitur baru

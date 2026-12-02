@@ -76,3 +76,16 @@ berhenti. Respons: `ticket_id`, `ticket_number`. 422 bila sudah dalam proses / s
 Efek: status `dismantled`, perangkat kembali ke gudang (kondisi `used`), tiket dismantle selesai, akun
 RADIUS dihapus, sesi diputus, ONU di-deprovision dari OLT. 422 bila ada perangkat milik pelanggan lain
 atau pelanggan sudah dicabut.
+
+## Di aplikasi Admin-Portal (Android)
+
+Sejak 02/12/2026 endpoint di atas dipakai aplikasi staf (`Admin-Portal`) untuk **administrator, admin, teknisi dan supervisor**. Semuanya dibuka dari **Pelanggan › detail pelanggan › kartu Pekerjaan Lapangan**:
+
+| Status pelanggan | Tombol | Isi |
+|---|---|---|
+| Baru / Menunggu Aktivasi | **Aktivasi Pelanggan** | Modem dari stok siap pakai (pilih atau **scan SN**; SN otomatis jadi SN ONU), material + jumlah, ODC/ODP (ODP tersaring per ODC), port, VLAN, IP statis, OLT/SN/index/tipe ONU, **titik GPS**, foto KTP/rumah/perangkat (dikecilkan ±800 px sebelum dikirim), cara bayar biaya instalasi (tunai, transfer + rekening, atau link bayar). Setelah berhasil: ringkasan invoice, tombol **Kirim link bayar**, dan **Buka Berita Acara** bila BA aktif. |
+| Selain itu | **Berita Acara & Tanda Tangan** | Ringkasan BA (paket, perangkat, material, invoice), syarat & ketentuan, tanda tangan **pelanggan** (nama + centang persetujuan) dan **teknisi** di HP, lokasi saat tanda tangan bila izin diberikan, **kirim link tanda tangan** lewat WhatsApp, buka BA di browser untuk cetak. |
+| Aktif / Isolir | **Ajukan Dismantle** | Membuat tiket dismantle (konfirmasi dulu). |
+| Menunggu Dismantle | **Proses Dismantle** | Centang perangkat yang ditarik (atau scan SN), tandai yang **rusak**, catatan, konfirmasi. |
+
+Pesan penolakan server (422, mis. modem sudah terpasang, BA sudah ditandatangani) tampil apa adanya. APK debug: `gradlew --offline :app:assembleDebug`; belum diuji di HP.
