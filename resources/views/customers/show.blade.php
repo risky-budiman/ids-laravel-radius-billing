@@ -257,7 +257,7 @@
                             <span class="font-semibold text-surface-900 dark:text-white">{{ $customer->current_month_usage_gb }} GB</span> dari {{ $customer->package->fup_limit_gb }} GB
                         </p>
                         <p class="text-xs text-surface-400">Sinkron terakhir: {{ $customer->last_usage_sync ? $customer->last_usage_sync->locale('id')->diffForHumans() : 'belum pernah' }}</p>
-                        @if($u->isAdmin())
+                        @if($u->isAdmin() || $isCs)
                             <form action="{{ route('customers.reset-fup', $customer) }}" method="POST" onsubmit="return confirm('Reset pemakaian ke 0 dan kembalikan kecepatan normal?')">
                                 @csrf
                                 <button type="submit" class="btn-secondary btn-sm w-full">Reset FUP</button>

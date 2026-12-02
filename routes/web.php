@@ -104,13 +104,20 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
         });
 
         Route::post('customers/bulk-action', [\App\Http\Controllers\CustomerController::class, 'bulkAction'])->name('customers.bulk-action');
-        Route::get('customers/create', [\App\Http\Controllers\CustomerController::class, 'create'])->name('customers.create');
-        Route::post('customers', [\App\Http\Controllers\CustomerController::class, 'store'])->name('customers.store');
         Route::get('customers/{customer}/edit', [\App\Http\Controllers\CustomerController::class, 'edit'])->name('customers.edit');
         Route::put('customers/{customer}', [\App\Http\Controllers\CustomerController::class, 'update'])->name('customers.update');
         Route::patch('customers/{customer}', [\App\Http\Controllers\CustomerController::class, 'update']);
-        Route::post('customers/{customer}/reset-fup', [\App\Http\Controllers\CustomerController::class, 'resetFup'])->name('customers.reset-fup');
     });
+
+    // Daftarkan pelanggan baru: termasuk CS (keputusan pemilik 02/12); status selalu Menunggu aktivasi bagi CS & sales.
+    // Didaftarkan sebelum customers/{customer} agar customers/create tidak tertangkap.
+    Route::middleware('role:administrator,admin,teknisi,sales,cs')->group(function () {
+        Route::get('customers/create', [\App\Http\Controllers\CustomerController::class, 'create'])->name('customers.create');
+        Route::post('customers', [\App\Http\Controllers\CustomerController::class, 'store'])->name('customers.store');
+    });
+    // Reset FUP: admin & CS (menangani keluhan lambat tanpa menunggu teknisi)
+    Route::post('customers/{customer}/reset-fup', [\App\Http\Controllers\CustomerController::class, 'resetFup'])
+        ->middleware('role:administrator,admin,cs')->name('customers.reset-fup');
 
     // Gangguan massal (NOC Center): admin & teknisi
     Route::middleware('role:administrator,admin,teknisi')->group(function () {
@@ -289,8 +296,11 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     });
 
     // TECHNICAL & WAREHOUSE: Admin & Teknisi
+    // Putus sesi (CoA): CS ikut; tutup paksa di database tetap admin & teknisi (dicek di controller)
+    Route::post('online-users/{radacctid}/kick', [\App\Http\Controllers\OnlineUserController::class, 'kick'])
+        ->middleware('role:administrator,admin,teknisi,cs')->name('online-users.kick');
+
     Route::middleware('role:administrator,admin,teknisi')->group(function () {
-        Route::post('online-users/{radacctid}/kick', [\App\Http\Controllers\OnlineUserController::class, 'kick'])->name('online-users.kick');
         Route::post('online-users/{radacctid}/force-close', [\App\Http\Controllers\OnlineUserController::class, 'forceClose'])->name('online-users.force-close');
         Route::delete('auth-logs/clear', [\App\Http\Controllers\AuthLogController::class, 'clear'])->name('auth-logs.clear');
         Route::delete('auth-logs/{id}', [\App\Http\Controllers\AuthLogController::class, 'destroy'])->name('auth-logs.destroy');

@@ -35,6 +35,7 @@ class OnlineUserController extends Controller
     {
         $session = RadAcct::findOrFail($radacctid);
         $isForce = $request->has('force');
+        abort_if($isForce && auth()->user()->isCs(), 403, 'Tutup paksa sesi hanya untuk admin & teknisi.');
         
         // Find NAS for this session
         $nas = Nas::where('shortname', $session->nasipaddress)

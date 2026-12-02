@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.16.0] - 2026-12-02
+
+### Fitur baru
+- **cs:** Customer service can register customers, reset FUP, disconnect sessions and use the staff app
+
 ## [v1.15.0] - 2026-12-02
 
 ### Fitur baru

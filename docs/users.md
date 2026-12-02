@@ -13,7 +13,7 @@ Keamanan sistem bergantung pada pengelolaan akun staf dan hak aksesnya.
 | **Teknisi** | Aktivasi (wizard), dismantle, tiket, NOC & pemantauan OLT (tanpa mengubah konfigurasi OLT). Di data pelanggan hanya mengubah kontak & wilayah/STO/STB; ganti paket lewat pengajuan. |
 | **Kasir** | Penerimaan pembayaran & setoran kas. |
 | **Sales** | Mendaftarkan pelanggan baru. Hanya melihat pelanggan referalnya sendiri. Di data pelanggan hanya mengubah kontak; ganti paket lewat pengajuan; tidak melihat password PPPoE. |
-| **Customer Service (CS)** | Tiket, ubah kontak pelanggan, melihat tagihan & status; ganti paket hanya lewat **pengajuan** yang disetujui admin. |
+| **Customer Service (CS)** | Tiket, mendaftarkan pelanggan baru, ubah kontak pelanggan, reset FUP & putus sesi, melihat tagihan & status; ganti paket hanya lewat **pengajuan** yang disetujui admin. Bisa memakai aplikasi staf (pelanggan, tiket, absensi). |
 | **HR / Personalia** | Data karyawan, rekap & koreksi absensi, persetujuan cuti/izin/lembur, menyusun draf gaji, pengaturan HR. Menyetujui & membayar gaji bawaannya administrator. Tidak mengakses data pelanggan & keuangan. |
 | **Partner / Mitra** | Hanya halaman mitranya sendiri: pelanggan yang dibawa, komisi, saldo & pengajuan penarikan, serta profil. |
 
@@ -61,6 +61,10 @@ Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan
 
 **Customer Service (CS)** — layanan pelanggan
 - Tiket & keluhan, ubah kontak pelanggan, lihat tagihan & status, ajukan ganti paket (disetujui admin).
+- **Daftarkan pelanggan baru**: pelanggan yang didaftarkan CS selalu berstatus Menunggu aktivasi (aktivasi tetap lewat wizard teknisi/admin).
+- **Reset FUP** di halaman detail pelanggan dan **Disconnect** sesi di Pengguna Online untuk keluhan lambat / tidak bisa konek. *Tutup Paksa* sesi tetap khusus admin & teknisi.
+- **Aplikasi staf**: menu pelanggan (lihat, daftar, ubah kontak, reset FUP) dan tiket, selain absensi & cuti.
+- Tetap tidak bisa: edit data tagihan/teknis pelanggan, aksi massal status, aktivasi, tandai lunas.
 
 **HR / Personalia** — kepegawaian
 - Harian: Rekap Absensi (siapa belum absen/terlambat), Persetujuan cuti/izin/lembur.

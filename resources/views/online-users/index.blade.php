@@ -68,15 +68,15 @@
                                 <span class="text-blue-600 dark:text-blue-400">↑ {{ round($session->acctinputoctets / 1048576, 2) }} MB</span>
                             </td>
                             <td class="px-6 py-4 text-right flex justify-end gap-2">
-                                {{-- Primary Action: Try Disconnect via CoA --}}
-                                @unless(auth()->user()->isCs())
+                                {{-- Primary Action: Try Disconnect via CoA (CS ikut) --}}
+                                @canroute('online-users.kick')
                                 <form action="{{ route('online-users.kick', $session->radacctid) }}" method="POST">
                                     @csrf
                                     <button type="submit" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-4 py-2 rounded-xl text-xs transition-all" title="Kirim Sinyal Putus (CoA) ke Router">
                                         Disconnect
                                     </button>
                                 </form>
-                                @endunless
+                                @endcanroute
 
                                 {{-- Secondary Action: Manual Force Close (Fallback) --}}
                                 @unless(auth()->user()->isCs())

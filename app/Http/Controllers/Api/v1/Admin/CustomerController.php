@@ -274,7 +274,8 @@ class CustomerController extends Controller
         }
 
         // Sales tidak boleh mengaktifkan pelanggan (aktivasi lewat wizard oleh teknisi/admin)
-        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN) && ! $this->user()->isSalesOnly();
+        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN)
+            && ! $this->user()->isSalesOnly() && ! $this->user()->isCs();
 
         $customer = DB::transaction(function () use ($validated, $isActive) {
             $customer = Customer::create(array_merge($validated, [
@@ -440,7 +441,7 @@ class CustomerController extends Controller
 
         // Hak akses sama dengan web: sales murni tidak boleh mengubah status; batalkan & hapus hanya admin.
         $denied = in_array($action, \App\Services\CustomerLifecycleService::ADMIN_ONLY_ACTIONS, true)
-            ? ! $this->user()->isAdmin() : $this->user()->isSalesOnly();
+            ? ! $this->user()->isAdmin() : ($this->user()->isSalesOnly() || $this->user()->isCs());
         if ($denied) {
             return response()->json(['message' => 'Anda tidak memiliki akses untuk aksi ini.'], 403);
         }
@@ -463,6 +464,11 @@ class CustomerController extends Controller
      */
     public function resetFup($id)
     {
+        // Sama dengan web: admin & CS (dulu tanpa cek, sehingga sales & teknisi bisa reset lewat aplikasi)
+        if (! ($this->user()->isAdmin() || $this->user()->isCs())) {
+            return response()->json(['message' => 'Reset FUP hanya untuk admin & CS.'], 403);
+        }
+
         $customer = Customer::findOrFail($id);
 
         $customer->update([

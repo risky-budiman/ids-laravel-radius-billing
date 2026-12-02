@@ -248,7 +248,7 @@
                     <div class="p-2">
                         @php
                             $actions = [];
-                            if ($isAdmin || $isTeknisi || $isSales) $actions[] = ['Tambah pelanggan', 'Registrasi pelanggan baru', 'user-plus', route('customers.create'), 'primary'];
+                            if (\App\Support\RouteAccess::allows($u, 'customers.create')) $actions[] = ['Tambah pelanggan', 'Registrasi pelanggan baru', 'user-plus', route('customers.create'), 'primary'];
                             if ($isAdmin || $isKasir) $actions[] = ['Buat invoice', 'Invoice manual untuk pelanggan', 'document', route('invoices.create'), 'info'];
                             if ($isAdmin || $isTeknisi || $isSales) $actions[] = ['Tiket & gangguan', 'Lihat antrean tiket support', 'ticket', route('tickets.index'), 'warning'];
                             if ($isAdmin || $isTeknisi) $actions[] = ['Pengguna online', 'Pantau sesi PPPoE aktif', 'signal', route('online-users.index'), 'success'];

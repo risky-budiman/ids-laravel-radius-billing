@@ -97,8 +97,9 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
             Route::post('/approvals/overtime/{overtime}', [$hr, 'decideOvertime']);
         });
 
-        // Customers (Fase 3) — operasional
-        Route::middleware('admin.role:administrator,admin,teknisi,sales')->group(function () {
+        // Customers (Fase 3) — operasional. CS ikut (keputusan pemilik 02/12): lihat, daftar, ubah kontak, reset FUP;
+        // aksi massal status tetap ditolak bagi CS & sales di controller.
+        Route::middleware('admin.role:administrator,admin,teknisi,sales,cs')->group(function () {
             Route::get('/customers/form-data', [AdminCustomerController::class, 'formData']);
             Route::post('/customers/bulk-action', [AdminCustomerController::class, 'bulkAction']);
             Route::post('/customers/{id}/reset-fup', [AdminCustomerController::class, 'resetFup']);
@@ -132,8 +133,8 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
             Route::apiResource('/invoices', AdminInvoiceController::class);
         });
 
-        // Tickets (Fase 6)
-        Route::middleware('admin.role:administrator,admin,teknisi,sales')->group(function () {
+        // Tickets (Fase 6) — CS ikut, sama dengan web
+        Route::middleware('admin.role:administrator,admin,teknisi,sales,cs')->group(function () {
             Route::post('/tickets/{id}/claim', [AdminTicketController::class, 'claim']);
             Route::post('/tickets/{id}/reply', [AdminTicketController::class, 'reply']);
             Route::post('/tickets/{id}/close', [AdminTicketController::class, 'close']);

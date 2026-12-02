@@ -103,7 +103,7 @@ class CustomerImportExportTest extends TestCase
 
         $cs = User::factory()->create(['role' => 'cs', 'is_active' => true]);
         $this->actingAs($cs)->get(route('customers.index'))->assertOk()
-            ->assertDontSee(route('customers.create'))->assertDontSee(route('customers.export'));
+            ->assertSee(route('customers.create'))->assertDontSee(route('customers.export'));   // CS boleh mendaftarkan (02/12)
     }
 
     public function test_update_mode_keeps_blank_columns_and_password_and_ignores_status(): void

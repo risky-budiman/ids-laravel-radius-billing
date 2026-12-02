@@ -99,7 +99,7 @@ class CustomerController extends Controller
         // Hak akses: sales murni tidak boleh mengubah status (admin yang ditandai "juga sales" tetap boleh);
         // batalkan registrasi & hapus hanya admin.
         $user = auth()->user();
-        abort_if(in_array($action, \App\Services\CustomerLifecycleService::ADMIN_ONLY_ACTIONS, true) ? ! $user->isAdmin() : $user->isSalesOnly(), 403, 'Unauthorized');
+        abort_if(in_array($action, \App\Services\CustomerLifecycleService::ADMIN_ONLY_ACTIONS, true) ? ! $user->isAdmin() : ($user->isSalesOnly() || $user->isCs()), 403, 'Unauthorized');
 
         $count = $lifecycle->bulk($action, Customer::whereIn('id', $ids)->get(), $user);
 
@@ -321,7 +321,8 @@ class CustomerController extends Controller
 
         $package = Package::find($validated['package_id']);
         // Sales tidak boleh mengaktifkan pelanggan (aktivasi lewat wizard oleh teknisi/admin)
-        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN) && ! auth()->user()->isSalesOnly();
+        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN)
+            && ! auth()->user()->isSalesOnly() && ! auth()->user()->isCs();
         $scheduledAt = $validated['scheduled_activation_at'] ?? null;
 
         DB::transaction(function () use ($validated, $package, $isActive, $scheduledAt, $request) {
@@ -688,7 +689,7 @@ class CustomerController extends Controller
 
     public function resetFup(Customer $customer)
     {
-        abort_if(!auth()->user()->isAdmin(), 403);
+        abort_if(! (auth()->user()->isAdmin() || auth()->user()->isCs()), 403);
 
         $customer->update([
             'current_month_usage_gb' => 0,

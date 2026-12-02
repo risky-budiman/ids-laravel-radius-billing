@@ -73,7 +73,8 @@ class CsRoleTest extends TestCase
         $inv = Invoice::create(['customer_id' => $this->customer->id, 'invoice_number' => 'INV-CS-2', 'amount' => 150000, 'status' => 'unpaid', 'due_date' => now()]);
         $this->actingAs($this->cs);
 
-        foreach ([route('customers.create'), route('customers.edit', $this->customer), route('customers.activate', $this->customer),
+        // customers.create dibuka untuk CS sejak keputusan pemilik 02/12 (lihat CsExtraAccessTest)
+        foreach ([route('customers.edit', $this->customer), route('customers.activate', $this->customer),
                   route('invoices.create'), route('receivables.index'), route('bank-accounts.index'), route('inventory.index'),
                   route('settings.index'), route('noc.index'), route('users.index'), route('whatsapp-broadcast.create'), route('packages.create')] as $url) {
             $this->get($url)->assertForbidden();
@@ -84,7 +85,7 @@ class CsRoleTest extends TestCase
         $this->post(route('invoices.bulk-mark-paid'), ['ids' => [$inv->id]])->assertForbidden();
         $this->post(route('invoices.write-off', $inv), ['reason' => 'x'])->assertForbidden();
         $this->post(route('radius.disconnect-all'))->assertForbidden();
-        $this->post(route('customers.reset-fup', $this->customer))->assertForbidden();
+        // reset FUP dibuka untuk CS sejak 02/12 (CsExtraAccessTest)
         $this->assertSame('unpaid', $inv->fresh()->status);
     }
 
