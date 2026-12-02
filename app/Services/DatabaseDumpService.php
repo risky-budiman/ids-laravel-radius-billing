@@ -162,6 +162,9 @@ class DatabaseDumpService
         if ($disk === '') {
             return null;
         }
+        if ($disk === GoogleDriveBackup::DISK) {
+            return app(GoogleDriveBackup::class)->upload($path);
+        }
 
         $target = trim((string) config('backup.remote_path', 'radius-billing/db'), '/') . '/' . basename($path);
         $stream = fopen($path, 'rb');
@@ -177,17 +180,8 @@ class DatabaseDumpService
     /** Hapus file lama: simpan N harian terbaru + file pertama tiap bulan selama M bulan. */
     public function prune(): array
     {
-        $keepDaily = max(1, (int) config('backup.keep_daily', 7));
-        $keepMonthly = max(0, (int) config('backup.keep_monthly', 6));
-
-        $files = collect($this->list())->sortByDesc('time')->values();
-        $keep = $files->take($keepDaily)->pluck('file')->all();
-
-        $files->groupBy(fn ($f) => date('Y-m', $f['time']))
-            ->sortKeysDesc()->take($keepMonthly)
-            ->each(function ($month) use (&$keep) {
-                $keep[] = $month->sortBy('time')->first()['file'];   // file paling awal di bulan itu
-            });
+        $files = collect($this->list());
+        $keep = self::keepSet($files->all());
 
         $deleted = [];
         foreach ($files as $f) {
@@ -198,6 +192,30 @@ class DatabaseDumpService
         }
 
         return $deleted;
+    }
+
+    /**
+     * Nama file yang disimpan menurut rotasi: N harian terbaru + file paling awal tiap bulan selama M bulan.
+     * Dipakai untuk folder lokal maupun salinan di Google Drive.
+     *
+     * @param  array<int, array{file: string, time: int}>  $files
+     * @return string[]
+     */
+    public static function keepSet(array $files): array
+    {
+        $keepDaily = max(1, (int) config('backup.keep_daily', 7));
+        $keepMonthly = max(0, (int) config('backup.keep_monthly', 6));
+
+        $files = collect($files)->sortByDesc('time')->values();
+        $keep = $files->take($keepDaily)->pluck('file')->all();
+
+        $files->groupBy(fn ($f) => date('Y-m', $f['time']))
+            ->sortKeysDesc()->take($keepMonthly)
+            ->each(function ($month) use (&$keep) {
+                $keep[] = $month->sortBy('time')->first()['file'];   // file paling awal di bulan itu
+            });
+
+        return array_values(array_unique($keep));
     }
 
     /** @return array<int, array{file: string, size: int, time: int}> */

@@ -24,6 +24,21 @@
 - **PPN**: `Keuangan › Pusat Pajak PPN` — tarif & mode (per pelanggan atau global).
 - **Tutup Buku**: `Keuangan › Laporan Keuangan › Tutup Buku` — transaksi sebelum tanggal tutup buku tidak bisa ditambah, diubah atau dihapus.
 
+## Backup ke Google Drive
+
+Backup database harian (02:30) disimpan di server dan, bila diatur, disalin ke **Google Drive** (keputusan 02/12). Salinan di Drive dirotasi dengan aturan yang sama seperti di server (`BACKUP_KEEP_DAILY` harian terbaru + file pertama tiap bulan selama `BACKUP_KEEP_MONTHLY` bulan). Aplikasi hanya bisa melihat file & folder yang dibuatnya sendiri (izin `drive.file`), tidak isi Drive lainnya.
+
+**Sekali pasang (administrator, lewat SSH):**
+1. [Google Cloud Console](https://console.cloud.google.com/) → buat project → *APIs & Services › Library* → aktifkan **Google Drive API**.
+2. *OAuth consent screen*: tipe **External**, isi nama aplikasi, tambahkan akun Google pemilik Drive di **Test users**, lalu **Publish app** (status *In production*). Selama masih *Testing*, izin kedaluwarsa setelah 7 hari dan backup berhenti tersalin.
+3. *Credentials › Create credentials › OAuth client ID* → tipe **Desktop app**. Isi `.env`: `BACKUP_GDRIVE_CLIENT_ID=…` dan `BACKUP_GDRIVE_CLIENT_SECRET=…`, lalu `php artisan config:cache`.
+4. `php artisan backup:google-drive` → buka tautan yang muncul, masuk dengan akun pemilik Drive, setujui (abaikan peringatan *Google hasn't verified this app* → *Continue*).
+5. Browser dialihkan ke `http://localhost/?code=…` (halaman gagal dimuat, itu normal). Salin URL lengkapnya, lalu `php artisan backup:google-drive "<URL>"`.
+6. Tambahkan dua baris yang ditampilkan ke `.env` (`BACKUP_REMOTE_DISK=google` dan `BACKUP_GDRIVE_REFRESH_TOKEN=…`), `php artisan config:cache`.
+7. Uji: `php artisan backup:google-drive --test`, lalu `php artisan app:backup-database`. Folder **radius-billing - db** muncul di Drive berisi file `.sql.gz`.
+
+Bila salinan gagal (izin dicabut, kata sandi Google diganti), halaman **Backup & Restore** menampilkan *Backup terakhir GAGAL* dengan pesannya; ulangi langkah 4–6. Untuk memakai folder tertentu, isi `BACKUP_GDRIVE_FOLDER_ID` dengan ID folder yang dibuat aplikasi ini.
+
 ## Masa Simpan Log
 
 > `Pengaturan & Keamanan › Log Aktivitas › Masa simpan log` (administrator)

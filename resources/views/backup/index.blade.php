@@ -102,7 +102,7 @@
                         <strong>Backup terakhir berhasil</strong> {{ $lastAt->locale('id')->diffForHumans() }} — {{ $dbStatus['message'] }}
                     @endif
                     @if(! $dbStatus['remote'])
-                        <span class="block mt-1 text-xs opacity-80">Salinan di luar server belum diatur (BACKUP_REMOTE_DISK). Bila disk server rusak, backup ikut hilang — unduh berkala atau atur salinan ke S3/SFTP.</span>
+                        <span class="block mt-1 text-xs opacity-80">Salinan di luar server belum diatur. Bila disk server rusak, backup ikut hilang — unduh berkala atau sambungkan Google Drive (php artisan backup:google-drive, lihat Dokumentasi › Pengaturan).</span>
                     @endif
                 </div>
 

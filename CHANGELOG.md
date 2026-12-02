@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.19.0] - 2026-12-02
+
+### Fitur baru
+- **backup:** Copy daily database backups to Google Drive
+
 ## [v1.18.1] - 2026-12-02
 
 ### Perbaikan

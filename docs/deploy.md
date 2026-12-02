@@ -4,7 +4,7 @@ Untuk Admin IT. Jalankan berurutan setiap kali memasang versi baru di server pro
 
 ## 1. Sebelum Deploy
 
-- [ ] **Backup database** dan simpan salinannya di luar server (`BACKUP_REMOTE_DISK` / `BACKUP_REMOTE_PATH`).
+- [ ] **Backup database** dan simpan salinannya di luar server: **Google Drive** (`BACKUP_REMOTE_DISK=google`, langkah di `docs/settings.md` › *Backup ke Google Drive*) atau disk lain (`BACKUP_REMOTE_DISK` / `BACKUP_REMOTE_PATH`).
 - [ ] Catat versi yang sedang berjalan (pojok kanan bawah aplikasi, mis. `v1.5.164`).
 - [ ] **Update dari versi lama (mis. v1.5.65)** — baca dulu bagian *Update dari Versi Lama* di bawah.
 
