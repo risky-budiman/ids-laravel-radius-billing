@@ -39,7 +39,8 @@ class SearchController extends Controller
             ->limit(5)
             ->get(['id', 'name', 'username', 'customer_code']);
 
-        $invoices = Invoice::where('invoice_number', 'LIKE', "%{$query}%")
+        // Sales tidak punya akses halaman invoice; pelanggan & tiket sudah dibatasi SalesCustomerScope
+        $invoices = auth()->user()->isSalesOnly() ? collect() : Invoice::where('invoice_number', 'LIKE', "%{$query}%")
             ->limit(5)
             ->get(['id', 'invoice_number']);
 

@@ -103,7 +103,7 @@ class CustomerLifecycleTest extends TestCase
 
         Sanctum::actingAs($this->staff('sales'));
         $this->postJson('/api/v1/admin/customers/bulk-action', ['action' => 'delete', 'ids' => [$c->id]])->assertForbidden();
-        $this->assertNotNull(Customer::find($c->id));
+        $this->assertNotNull(Customer::withoutGlobalScopes()->find($c->id));
 
         Sanctum::actingAs($this->staff('admin'));
         $this->postJson('/api/v1/admin/customers/bulk-action', ['action' => 'delete', 'ids' => [$c->id]])->assertOk();

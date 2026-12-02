@@ -103,7 +103,7 @@ class CustomerEditRoleTest extends TestCase
 
     public function test_sales_changes_contact_only_and_never_sees_the_password(): void
     {
-        $sales = User::factory()->create(['role' => 'sales', 'is_active' => true]);
+        $sales = $this->salesRef;   // sales hanya membuka pelanggan referalnya
         $this->actingAs($sales)->get(route('customers.edit', $this->c))->assertOk()->assertDontSee('rahasia1');
 
         $this->actingAs($sales)->put(route('customers.update', $this->c), $this->payload())->assertRedirect();

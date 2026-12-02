@@ -268,7 +268,13 @@ class CustomerController extends Controller
             'description' => 'nullable|string',
         ]);
 
-        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN);
+        // Sama dengan web: pendaftaran oleh akun Sales otomatis menjadi referalnya
+        if ($this->user()->isSalesOnly()) {
+            $validated['sales_id'] = $this->user()->id;
+        }
+
+        // Sales tidak boleh mengaktifkan pelanggan (aktivasi lewat wizard oleh teknisi/admin)
+        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN) && ! $this->user()->isSalesOnly();
 
         $customer = DB::transaction(function () use ($validated, $isActive) {
             $customer = Customer::create(array_merge($validated, [

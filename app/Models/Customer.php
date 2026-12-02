@@ -39,6 +39,8 @@ class Customer extends Authenticatable
     {
         parent::boot();
 
+        static::addGlobalScope(new Scopes\SalesCustomerScope());
+
         static::deleting(function ($customer) {
             foreach(['identity_photo', 'house_photo', 'cpe_photo'] as $field) {
                 if ($customer->$field) {
@@ -152,6 +154,18 @@ class Customer extends Authenticatable
     }
 
     /**
+     * Aturan validasi "pelanggan ada & terlihat oleh pengguna ini". `exists:customers,id` membaca tabel langsung
+     * (tanpa global scope), sehingga Sales bisa menautkan tiket ke pelanggan yang bukan referalnya.
+     */
+    public static function visibleIdRule(): \Illuminate\Validation\Rules\Exists
+    {
+        $sales = Scopes\SalesCustomerScope::salesUser();
+
+        return \Illuminate\Validation\Rule::exists('customers', 'id')
+            ->when($sales, fn ($rule) => $rule->where('sales_id', $sales->id));
+    }
+
+    /**
      * ID pelanggan 12 digit (wilayah 3 + STO 3 + STB 3 + nomor 3) yang belum dipakai.
      * Dulu impor mengambil 3 digit acak tanpa cek, sehingga bisa bentrok dengan pelanggan lain.
      * Mengembalikan null bila 900 nomor (100–999) untuk prefix itu sudah habis.
@@ -160,7 +174,8 @@ class Customer extends Authenticatable
      */
     public static function nextFreeCode(string $prefix9, array $reserved = []): ?string
     {
-        $used = static::where('customer_code', 'like', $prefix9 . '%')->pluck('customer_code')
+        $used = static::withoutGlobalScope(Scopes\SalesCustomerScope::class)
+            ->where('customer_code', 'like', $prefix9 . '%')->pluck('customer_code')
             ->merge($reserved)->flip();
         $free = array_values(array_filter(range(100, 999), fn ($n) => ! isset($used[$prefix9 . $n])));
 

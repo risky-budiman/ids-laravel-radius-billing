@@ -90,6 +90,13 @@ class Ticket extends Model
     {
         parent::boot();
 
+        // Sales hanya melihat tiket pelanggan referalnya (relasi customer ikut SalesCustomerScope)
+        static::addGlobalScope('sales_customers', function (\Illuminate\Database\Eloquent\Builder $q) {
+            if (Scopes\SalesCustomerScope::salesUser()) {
+                $q->whereHas('customer');
+            }
+        });
+
         static::creating(function ($ticket) {
             if (empty($ticket->ticket_number)) {
                 $type = $ticket->type ?? 'gangguan';

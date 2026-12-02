@@ -55,9 +55,11 @@ class SalesFlaggedStaffTest extends TestCase
 
     public function test_pure_sales_still_cannot_activate(): void
     {
+        $sales = $this->staff('sales');
         $c = $this->waiting('CUST-S1');
-        $this->actingAs($this->staff('sales'))->get(route('customers.activate', $c))->assertForbidden();
-        $this->actingAs($this->staff('sales'))
+        $c->forceFill(['sales_id' => $sales->id])->save();   // referalnya sendiri: tetap ditolak aktivasi
+        $this->actingAs($sales)->get(route('customers.activate', $c))->assertForbidden();
+        $this->actingAs($sales)
             ->post(route('customers.bulk-action'), ['action' => 'activate', 'ids' => [$c->id]])->assertForbidden();
     }
 

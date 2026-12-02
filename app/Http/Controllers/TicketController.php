@@ -71,7 +71,7 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'customer_id' => 'nullable|exists:customers,id',
+            'customer_id' => ['nullable', \App\Models\Customer::visibleIdRule()],
             'type' => 'required|in:aktivasi,gangguan,dismantle',
             'status' => 'required|in:open,in_progress,resolved,closed,canceled',
             'priority' => 'required|in:low,medium,high,urgent',
@@ -104,7 +104,7 @@ class TicketController extends Controller
     public function update(Request $request, \App\Models\Ticket $ticket)
     {
         $validated = $request->validate([
-            'customer_id' => 'nullable|exists:customers,id',
+            'customer_id' => ['nullable', \App\Models\Customer::visibleIdRule()],
             'type' => 'required|in:aktivasi,gangguan,dismantle',
             'status' => 'required|in:open,in_progress,resolved,closed,canceled',
             'priority' => 'required|in:low,medium,high,urgent',

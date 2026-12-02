@@ -144,7 +144,7 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => ['required', Customer::visibleIdRule()],
             // Hanya tipe yang ada di enum kolom tickets.type (relokasi/maintenance = error 500 di MySQL).
             'type' => ['required', Rule::in(TicketService::TYPES)],
             'priority' => ['required', Rule::in(TicketService::PRIORITIES)],

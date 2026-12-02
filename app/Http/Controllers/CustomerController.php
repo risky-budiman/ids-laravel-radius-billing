@@ -312,8 +312,16 @@ class CustomerController extends Controller
             'cpe_mac' => 'nullable|string',
         ]);
 
+        // Pendaftaran oleh akun Sales otomatis menjadi referalnya (sales hanya melihat pelanggan referalnya);
+        // tarif komisi tetap diatur admin.
+        if (auth()->user()->isSalesOnly()) {
+            $validated['sales_id'] = auth()->id();
+            unset($validated['sales_commission_rate'], $validated['sales_commission_type']);
+        }
+
         $package = Package::find($validated['package_id']);
-        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN);
+        // Sales tidak boleh mengaktifkan pelanggan (aktivasi lewat wizard oleh teknisi/admin)
+        $isActive = filter_var($request->input('is_active', false), FILTER_VALIDATE_BOOLEAN) && ! auth()->user()->isSalesOnly();
         $scheduledAt = $validated['scheduled_activation_at'] ?? null;
 
         DB::transaction(function () use ($validated, $package, $isActive, $scheduledAt, $request) {

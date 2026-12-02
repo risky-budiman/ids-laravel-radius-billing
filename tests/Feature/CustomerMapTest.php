@@ -82,8 +82,9 @@ class CustomerMapTest extends TestCase
     public function test_sales_sees_map_without_infrastructure(): void
     {
         \App\Models\Odp::create(['id' => 'ODP-01', 'name' => 'ODP Rahasia', 'latitude' => -6.2, 'longitude' => 106.8]);
-        $this->customer('Pelanggan A', 'active');
         $sales = User::factory()->create(['role' => 'sales', 'is_active' => true]);
+        $this->customer('Pelanggan A', 'active', ['sales_id' => $sales->id]);
+        $this->customer('Referal sales lain', 'active');   // sales hanya melihat referalnya
 
         $res = $this->actingAs($sales)->get(route('customers.map'))->assertOk();
         $this->assertSame(['Pelanggan A'], collect($res->viewData('points'))->pluck('name')->all());

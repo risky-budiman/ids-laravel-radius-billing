@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.15.0] - 2026-12-02
+
+### Fitur baru
+- **sales:** Sales accounts see only their own referred customers
+
 ## [v1.14.3] - 2026-12-02
 
 ### Perbaikan

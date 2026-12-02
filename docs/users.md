@@ -12,7 +12,7 @@ Keamanan sistem bergantung pada pengelolaan akun staf dan hak aksesnya.
 | **Admin** | Operasional & keuangan: pelanggan, tagihan, keuangan, impor/ekspor pelanggan, menyetujui pengajuan ganti paket. Tidak bisa mengubah pengaturan aplikasi & akun staf. |
 | **Teknisi** | Aktivasi (wizard), dismantle, tiket, NOC & pemantauan OLT (tanpa mengubah konfigurasi OLT). Di data pelanggan hanya mengubah kontak & wilayah/STO/STB; ganti paket lewat pengajuan. |
 | **Kasir** | Penerimaan pembayaran & setoran kas. |
-| **Sales** | Mendaftarkan pelanggan baru. Di data pelanggan hanya mengubah kontak; ganti paket lewat pengajuan; tidak melihat password PPPoE. |
+| **Sales** | Mendaftarkan pelanggan baru. Hanya melihat pelanggan referalnya sendiri. Di data pelanggan hanya mengubah kontak; ganti paket lewat pengajuan; tidak melihat password PPPoE. |
 | **Customer Service (CS)** | Tiket, ubah kontak pelanggan, melihat tagihan & status; ganti paket hanya lewat **pengajuan** yang disetujui admin. |
 | **HR / Personalia** | Data karyawan, rekap & koreksi absensi, persetujuan cuti/izin/lembur, menyusun draf gaji, pengaturan HR. Menyetujui & membayar gaji bawaannya administrator. Tidak mengakses data pelanggan & keuangan. |
 | **Partner / Mitra** | Hanya halaman mitranya sendiri: pelanggan yang dibawa, komisi, saldo & pengajuan penarikan, serta profil. |
@@ -55,6 +55,9 @@ Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan
 
 **Sales** — pendaftaran
 - Daftarkan pelanggan baru, pantau *Referal Saya* dan *Dompet & Mutasi* komisi.
+- Hanya melihat pelanggan **referalnya sendiri**: daftar, peta, pencarian, detail, tiket dan aplikasi staf. Pelanggan sales lain tidak muncul, dan membukanya lewat tautan menampilkan "tidak ditemukan".
+- Pelanggan yang didaftarkan akun Sales otomatis menjadi referalnya dan berstatus Menunggu aktivasi (Sales tidak bisa langsung mengaktifkan). Tarif komisi tetap diatur admin.
+- Batasan ini hanya untuk akun ber-role Sales. Staf lain yang ditandai **+ Sales** tetap melihat semua pelanggan.
 
 **Customer Service (CS)** — layanan pelanggan
 - Tiket & keluhan, ubah kontak pelanggan, lihat tagihan & status, ajukan ganti paket (disetujui admin).
