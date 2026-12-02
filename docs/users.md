@@ -97,6 +97,8 @@ Aturan saat mengubah akun:
 
 Sakelar **Aktifkan Fungsi Sales** memberi staf internal (administrator, admin, teknisi, kasir, CS) akses sales tambahan: dashboard sales, tambah pelanggan, dan bisa dipilih sebagai referal yang mendapat komisi. Akun seperti ini ditandai label **+ Sales** di daftar staf. Penanda diabaikan untuk role Sales (sudah otomatis) dan **Mitra**.
 
+Penanda ini hanya **menambah** akses, tidak mengurangi hak role asli. Batasan khusus sales (tidak boleh menjalankan wizard aktivasi atau mengubah status pelanggan lewat aksi massal) hanya berlaku untuk akun ber-role **Sales**. Admin/administrator **+ Sales** tetap bisa mengaktivasi, mengisolir, membatalkan registrasi dan menghapus pelanggan.
+
 ### Menghapus Akun
 
 Akun yang **sudah punya riwayat** — tiket, balasan tiket, komisi, jurnal, transaksi kas, mutasi gudang, pelanggan referal, Log Aktivitas, dll. — **tidak bisa dihapus**. Sistem menampilkan riwayat yang ditemukan; **nonaktifkan** akun tersebut. Hanya akun yang belum pernah dipakai (mis. salah buat) yang bisa dihapus, dan penghapusannya tercatat (`user_deleted`).

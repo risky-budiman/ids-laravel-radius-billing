@@ -21,7 +21,13 @@ use Illuminate\Support\Facades\Log;
  */
 class CustomerLifecycleService
 {
-    public const BULK_ACTIONS = ['activate', 'suspend', 'dismantle', 'delete'];
+    public const BULK_ACTIONS = ['activate', 'suspend', 'dismantle', 'cancel', 'delete'];
+
+    /** Aksi massal yang hanya boleh dijalankan admin/administrator. */
+    public const ADMIN_ONLY_ACTIONS = ['cancel', 'delete'];
+
+    /** Status yang registrasinya masih bisa dibatalkan (belum pernah aktif). */
+    public const CANCELABLE = [Customer::STATUS_NEW, Customer::STATUS_WAITING_ACTIVATION];
 
     public function __construct(protected RadiusCoAService $coa)
     {
@@ -74,6 +80,35 @@ class CustomerLifecycleService
         return true;
     }
 
+    /**
+     * Batalkan registrasi pelanggan yang belum diaktivasi (tidak jadi pasang). Data pelanggan tetap disimpan
+     * dengan status "Batal" (untuk riwayat & laporan), tiket aktivasi yang masih terbuka ikut dibatalkan, dan akun
+     * RADIUS yang dibuat saat registrasi dihapus agar username tidak bisa dipakai login PPPoE.
+     */
+    public function cancel(Customer $customer, ?string $reason = null, ?\App\Models\User $by = null): bool
+    {
+        if (! in_array($customer->status, self::CANCELABLE, true)) {
+            return false;
+        }
+
+        $note = 'Registrasi dibatalkan' . ($by ? ' oleh ' . $by->name : '') . ($reason ? ': ' . $reason : '.');
+
+        DB::transaction(function () use ($customer, $note) {
+            $customer->update(['status' => Customer::STATUS_CANCELED, 'is_active' => false]);
+
+            $customer->tickets()->where('type', 'aktivasi')
+                ->whereNotIn('status', [...\App\Models\Ticket::DONE_STATUSES, 'canceled'])
+                ->get()
+                ->each(fn ($t) => $t->update(['status' => 'canceled', 'resolution_notes' => $note]));
+
+            $this->removeRadiusAccount($customer->username);
+        });
+
+        $this->disconnectSessions($customer->username);
+
+        return true;
+    }
+
     /** Isolir pelanggan yang sedang aktif. */
     public function suspend(Customer $customer): bool
     {
@@ -108,7 +143,7 @@ class CustomerLifecycleService
      *
      * @param  Collection<int, Customer>  $customers
      */
-    public function bulk(string $action, Collection $customers): int
+    public function bulk(string $action, Collection $customers, ?\App\Models\User $by = null): int
     {
         if (! in_array($action, self::BULK_ACTIONS, true)) {
             throw new \InvalidArgumentException("Aksi massal tidak dikenal: {$action}");
@@ -120,6 +155,7 @@ class CustomerLifecycleService
                 'activate' => $this->activate($customer),
                 'suspend' => $this->suspend($customer),
                 'dismantle' => $this->requestDismantle($customer),
+                'cancel' => $this->cancel($customer, null, $by),
                 'delete' => (function () use ($customer) { $this->delete($customer); return true; })(),
             };
             $count += $changed ? 1 : 0;

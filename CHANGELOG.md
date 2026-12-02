@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.14.3] - 2026-12-02
+
+### Perbaikan
+- **customers:** Sales-flagged admins can activate; cancel or delete pending registrations
+
 ## [v1.14.2] - 2026-12-02
 
 ### Perbaikan

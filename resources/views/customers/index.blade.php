@@ -159,6 +159,7 @@
                         <option value="suspend">Suspend Pelanggan</option>
                         <option value="dismantle">Ajukan Dismantle</option>
                         @if(auth()->user()->isAdmin())
+                            <option value="cancel">Batalkan Registrasi (belum aktivasi)</option>
                             <option value="delete">Hapus Permanen</option>
                         @endif
                     </select>
@@ -243,16 +244,22 @@
                                                     ACTIVATE
                                                 </a>
                                                 @endif
+                                                @if(auth()->user()->isAdmin())
+                                                <button type="button" data-row-action="{{ route('customers.cancel-registration', $customer) }}" data-method="POST"
+                                                    data-confirm="Batalkan registrasi {{ $customer->name }}? Tiket aktivasi ditutup dan akun PPPoE dihapus. Data pelanggan tetap tersimpan dengan status Batal."
+                                                    class="bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-200 px-3 py-1.5 rounded-lg text-xs font-medium transition-all">
+                                                    BATALKAN
+                                                </button>
+                                                @endif
                                             @endif
 
                                             @if($customer->status === 'active' || ($customer->is_active && $customer->status !== 'waiting_dismantle'))
                                                 @if(auth()->user()->isAdmin() || auth()->user()->isTeknisi())
-                                                <form action="{{ route('customers.request-dismantle', $customer) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin mengajukan dismantle untuk pelanggan ini?')">
-                                                    @csrf
-                                                    <button type="submit" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all">
-                                                        DISMANTLE
-                                                    </button>
-                                                </form>
+                                                <button type="button" data-row-action="{{ route('customers.request-dismantle', $customer) }}" data-method="POST"
+                                                    data-confirm="Apakah Anda yakin ingin mengajukan dismantle untuk pelanggan ini?"
+                                                    class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-medium transition-all">
+                                                    DISMANTLE
+                                                </button>
                                                 @endif
                                             @endif
 
@@ -268,13 +275,11 @@
                                             @endcanroute
                                             
                                             @if(auth()->user()->isAdmin())
-                                            <form action="{{ route('customers.destroy', $customer) }}" method="POST" onsubmit="return confirm('Hapus pelanggan ini secara permanen?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-red-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                                </button>
-                                            </form>
+                                            <button type="button" data-row-action="{{ route('customers.destroy', $customer) }}" data-method="DELETE"
+                                                data-confirm="Hapus pelanggan {{ $customer->name }} secara permanen? Untuk pelanggan yang tidak jadi pasang, gunakan BATALKAN."
+                                                class="text-red-400 hover:text-red-600 transition-colors" title="Hapus permanen" aria-label="Hapus pelanggan {{ $customer->name }}">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                            </button>
                                             @endif
                                         </div>
                                     </td>
@@ -298,7 +303,22 @@
     </div>
     </form>
 
+    {{-- Aksi per baris (batalkan/dismantle/hapus) memakai satu form di LUAR form aksi massal: form bersarang
+         diabaikan browser sehingga tombol baris pertama malah mengirim form aksi massal. --}}
+    <form id="row-action-form" method="POST" class="hidden">
+        @csrf
+        <input type="hidden" name="_method" value="POST">
+    </form>
+
     <script>
+        document.querySelectorAll('[data-row-action]').forEach(btn => btn.addEventListener('click', () => {
+            if (btn.dataset.confirm && !confirm(btn.dataset.confirm)) return;
+            const f = document.getElementById('row-action-form');
+            f.action = btn.dataset.rowAction;
+            f.querySelector('input[name="_method"]').value = btn.dataset.method || 'POST';
+            f.submit();
+        }));
+
         document.getElementById('select-all')?.addEventListener('change', function(e) {
             const checked = e.target.checked;
             document.querySelectorAll('.customer-checkbox').forEach(cb => {

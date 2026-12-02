@@ -214,9 +214,10 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
         });
     });
 
-    // CUSTOMER DELETE: Admin & Administrator only
+    // CUSTOMER DELETE & BATALKAN REGISTRASI: Admin & Administrator only
     Route::middleware('role:administrator,admin')->group(function () {
         Route::delete('customers/{customer}', [\App\Http\Controllers\CustomerController::class, 'destroy'])->name('customers.destroy');
+        Route::post('customers/{customer}/cancel-registration', [\App\Http\Controllers\CustomerController::class, 'cancelRegistration'])->name('customers.cancel-registration');
     });
 
     // SALES COMMISSION MANAGEMENT: Admin only

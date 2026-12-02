@@ -99,6 +99,12 @@ class User extends Authenticatable
     public function isKasir(): bool { return $this->role === self::ROLE_KASIR; }
     public function isSales(): bool { return $this->role === self::ROLE_SALES || $this->hasSalesFlag(); }
 
+    /**
+     * Murni sales (role sales). Pembatasan "sales tidak boleh aktivasi / ubah status" memakai ini: staf lain yang
+     * ditandai "juga sales" (admin, teknisi, dll.) tetap memegang hak role aslinya.
+     */
+    public function isSalesOnly(): bool { return $this->role === self::ROLE_SALES; }
+
     /** Penanda "juga sales" hanya berlaku untuk staf internal (bukan mitra/pelanggan). */
     public function hasSalesFlag(): bool
     {

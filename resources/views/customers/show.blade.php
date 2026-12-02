@@ -3,7 +3,9 @@
     $canTech = $u->isAdmin() || $u->isTeknisi();
     $isCs = $u->isCs();
     // Ajukan ganti paket (disetujui admin/administrator): admin, CS, teknisi & sales. Ubah kontak: admin & CS
-    $canRequestPackage = ($u->isAdmin() || $isCs || $u->isTeknisi() || $u->isSales()) && ! in_array($customer->status, \App\Models\Customer::TERMINATED_STATUSES, true);
+    // Batalkan registrasi (tidak jadi pasang): hanya admin, hanya pelanggan yang belum diaktivasi
+    $canCancelRegistration = $u->isAdmin() && in_array($customer->status, \App\Services\CustomerLifecycleService::CANCELABLE, true);
+    $canRequestPackage =($u->isAdmin() || $isCs || $u->isTeknisi() || $u->isSales()) && ! in_array($customer->status, \App\Models\Customer::TERMINATED_STATUSES, true);
     $pendingPackageRequest = \App\Models\PackageChangeRequest::with('toPackage:id,name')->where('customer_id', $customer->id)->where('status', 'pending')->first();
     $statusMap = [
         'active' => ['badge-success', 'Aktif'],
@@ -45,6 +47,9 @@
                         <a href="{{ route('customers.activate', $customer) }}" class="btn-success">Aktivasi sekarang</a>
                     @endif
                 @endif
+                @if($canCancelRegistration)
+                    <button type="button" x-data @click="$dispatch('open-modal', 'cancel-registration')" class="btn-secondary">Batalkan registrasi</button>
+                @endif
                 @if($u->isAdmin() || $isCs)
                     <button type="button" x-data @click="$dispatch('open-modal', 'edit-contact')" class="btn-secondary">Ubah kontak</button>
                 @endif
@@ -57,6 +62,12 @@
                         Edit pelanggan
                     </a>
                 @endunless
+                @if($u->isAdmin())
+                    <form method="POST" action="{{ route('customers.destroy', $customer) }}" onsubmit="return confirm('Hapus pelanggan ini secara permanen? Semua data terkait (tiket, invoice, riwayat) ikut terhapus. Untuk pelanggan yang tidak jadi pasang, gunakan Batalkan registrasi.')">
+                        @csrf @method('DELETE')
+                        <button class="btn-secondary !text-rose-600 dark:!text-rose-400">Hapus</button>
+                    </form>
+                @endif
             </div>
         </div>
     </x-slot>
@@ -97,6 +108,24 @@
                 <div class="flex justify-end gap-2">
                     <button type="button" x-on:click="$dispatch('close')" class="btn-ghost">Batal</button>
                     <button class="btn-primary">Simpan</button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+
+    @if($canCancelRegistration)
+        <x-modal name="cancel-registration" focusable>
+            <form method="POST" action="{{ route('customers.cancel-registration', $customer) }}" class="p-6 space-y-4">
+                @csrf
+                <h2 class="text-lg font-semibold text-surface-900 dark:text-white">Batalkan registrasi pelanggan</h2>
+                <p class="text-sm text-surface-500">Pelanggan tidak jadi dipasang: status menjadi <strong>Batal</strong>, tiket aktivasi yang masih terbuka ikut dibatalkan, dan akun PPPoE dihapus. Data pelanggan tetap tersimpan untuk riwayat.</p>
+                <div>
+                    <label for="cancel_reason" class="label">Alasan (opsional)</label>
+                    <textarea id="cancel_reason" name="reason" rows="3" class="input !h-auto" maxlength="500" placeholder="mis. Lokasi di luar jangkauan ODP / pelanggan berubah pikiran"></textarea>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" x-on:click="$dispatch('close')" class="btn-ghost">Kembali</button>
+                    <button class="btn-primary !bg-rose-600 hover:!bg-rose-700">Batalkan registrasi</button>
                 </div>
             </form>
         </x-modal>

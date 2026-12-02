@@ -432,13 +432,14 @@ class CustomerController extends Controller
 
         $action = $request->input('action');
 
-        // Hak akses sama dengan web: sales tidak boleh mengubah status; hapus hanya admin.
-        $denied = $action === 'delete' ? ! $this->user()->isAdmin() : $this->user()->isSales();
+        // Hak akses sama dengan web: sales murni tidak boleh mengubah status; batalkan & hapus hanya admin.
+        $denied = in_array($action, \App\Services\CustomerLifecycleService::ADMIN_ONLY_ACTIONS, true)
+            ? ! $this->user()->isAdmin() : $this->user()->isSalesOnly();
         if ($denied) {
             return response()->json(['message' => 'Anda tidak memiliki akses untuk aksi ini.'], 403);
         }
 
-        $count = $lifecycle->bulk($action, Customer::whereIn('id', $request->input('ids'))->get());
+        $count = $lifecycle->bulk($action, Customer::whereIn('id', $request->input('ids'))->get(), $this->user());
 
         return response()->json([
             'message' => "$count pelanggan berhasil diproses.",

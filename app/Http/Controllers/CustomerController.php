@@ -96,15 +96,18 @@ class CustomerController extends Controller
             return redirect()->back()->with('error', 'Aksi tidak dikenal.');
         }
 
-        // Hak akses: sales tidak boleh mengubah status; hapus hanya admin.
-        abort_if($action === 'delete' ? ! auth()->user()->isAdmin() : auth()->user()->isSales(), 403, 'Unauthorized');
+        // Hak akses: sales murni tidak boleh mengubah status (admin yang ditandai "juga sales" tetap boleh);
+        // batalkan registrasi & hapus hanya admin.
+        $user = auth()->user();
+        abort_if(in_array($action, \App\Services\CustomerLifecycleService::ADMIN_ONLY_ACTIONS, true) ? ! $user->isAdmin() : $user->isSalesOnly(), 403, 'Unauthorized');
 
-        $count = $lifecycle->bulk($action, Customer::whereIn('id', $ids)->get());
+        $count = $lifecycle->bulk($action, Customer::whereIn('id', $ids)->get(), $user);
 
         $message = match ($action) {
             'activate' => "$count pelanggan berhasil diaktifkan secara massal.",
             'suspend' => "$count pelanggan berhasil di-suspend secara massal.",
             'dismantle' => "$count pelanggan berhasil diajukan dismantle secara massal.",
+            'cancel' => "$count registrasi pelanggan berhasil dibatalkan (hanya pelanggan yang belum diaktivasi).",
             'delete' => "$count pelanggan berhasil dihapus secara massal.",
         };
 
@@ -659,6 +662,20 @@ class CustomerController extends Controller
         $lifecycle->delete($customer);
 
         return redirect()->route('customers.index')->with('success', 'Pelanggan berhasil dihapus.');
+    }
+
+    /** Batalkan registrasi pelanggan yang belum diaktivasi (tidak jadi pasang). */
+    public function cancelRegistration(Request $request, Customer $customer, \App\Services\CustomerLifecycleService $lifecycle)
+    {
+        abort_if(! auth()->user()->isAdmin(), 403, 'Hanya admin yang dapat membatalkan registrasi pelanggan.');
+        $data = $request->validate(['reason' => 'nullable|string|max:500']);
+
+        if (! $lifecycle->cancel($customer, $data['reason'] ?? null, auth()->user())) {
+            return back()->with('error', 'Hanya pelanggan yang belum diaktivasi (Baru / Menunggu aktivasi) yang dapat dibatalkan.');
+        }
+
+        return redirect()->route('customers.show', $customer)
+            ->with('success', 'Registrasi pelanggan dibatalkan. Tiket aktivasi ditutup dan akun PPPoE dihapus.');
     }
 
     public function resetFup(Customer $customer)

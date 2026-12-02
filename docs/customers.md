@@ -18,7 +18,16 @@ Tentukan titik koordinat rumah pelanggan di peta; membantu teknisi saat instalas
 ### 3. Layanan
 - **Paket**, **jenis & metode tagihan**, **tanggal jatuh tempo**, **biaya instalasi**.
 
-Pelanggan baru berstatus **Menunggu aktivasi** dan otomatis mendapat tiket aktivasi. Aktivasi dilakukan lewat **wizard aktivasi** (teknisi/admin).
+Pelanggan baru berstatus **Menunggu aktivasi** dan otomatis mendapat tiket aktivasi. Aktivasi dilakukan lewat **wizard aktivasi** (teknisi/admin). Admin dan administrator yang juga ditandai **+ Sales** tetap bisa menjalankan aktivasi; yang dibatasi hanya akun ber-role Sales.
+
+## Membatalkan atau Menghapus Pelanggan yang Belum Diaktivasi
+
+Bila calon pelanggan **tidak jadi dipasang**, admin/administrator punya dua pilihan:
+
+- **Batalkan registrasi** (disarankan): tombol **Batalkan registrasi** di halaman detail pelanggan (bisa diisi alasan), tombol **BATALKAN** di daftar pelanggan, atau aksi massal **Batalkan Registrasi (belum aktivasi)**. Status menjadi **Batal**, tiket aktivasi yang masih terbuka ikut dibatalkan (alasan tercatat di catatan penyelesaian tiket), dan akun PPPoE dihapus agar username tidak bisa dipakai login. Data pelanggan tetap tersimpan untuk riwayat & laporan. Hanya berlaku untuk pelanggan berstatus Baru / Menunggu aktivasi; pelanggan yang sudah aktif dilewati.
+- **Hapus permanen**: tombol **Hapus** di halaman detail atau ikon tempat sampah di daftar pelanggan. Pelanggan beserta tiket, invoice dan riwayatnya dihapus. Pakai ini untuk data yang salah input/dobel.
+
+Membatalkan tiket aktivasi dari menu Tiket juga tetap membatalkan pelanggannya.
 
 ## Status Pelanggan
 

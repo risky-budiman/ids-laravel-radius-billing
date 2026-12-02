@@ -18,7 +18,7 @@ class CustomerActivationController extends Controller
 
     public function index(Customer $customer)
     {
-        abort_if(auth()->user()->isSales(), 403, 'Sales tidak dapat melakukan aktivasi pelanggan.');
+        abort_if(auth()->user()->isSalesOnly(), 403, 'Sales tidak dapat melakukan aktivasi pelanggan.');
 
         $o = $this->wizard->activationOptions();
 
@@ -37,7 +37,7 @@ class CustomerActivationController extends Controller
 
     public function store(Request $request, Customer $customer)
     {
-        abort_if(auth()->user()->isSales(), 403, 'Sales tidak dapat melakukan aktivasi pelanggan.');
+        abort_if(auth()->user()->isSalesOnly(), 403, 'Sales tidak dapat melakukan aktivasi pelanggan.');
 
         $data = $request->validate(CustomerActivationService::activationRules());
 
