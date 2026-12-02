@@ -44,7 +44,7 @@
                                 <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Debit (Masuk)</th>
                                 <th scope="col" class="px-6 py-4 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Kredit (Keluar)</th>
                                 <th scope="col" class="px-6 py-4 text-center text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Petugas</th>
-                                @if(auth()->user()->isAdministrator())
+                                @if($canChange)
                                 <th scope="col" class="px-6 py-4 text-center text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Aksi</th>
                                 @endif
                             </tr>
@@ -86,12 +86,20 @@
                                         {{ $transaction->creator->name ?? 'System' }}
                                     </span>
                                 </td>
-                                @if(auth()->user()->isAdministrator())
+                                @if($canChange)
                                 <td class="px-6 py-4 whitespace-nowrap text-center">
                                     <div class="flex items-center justify-center gap-1">
+                                        @if(isset($pendingIds[$transaction->id]))
+                                            <a href="{{ route('bank-transactions.approvals') }}" class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" title="Pengajuan menunggu persetujuan">Diajukan</a>
+                                        @else
                                         <a href="{{ route('bank-transactions.edit', $transaction) }}" class="p-1.5 text-gray-400 hover:text-amber-500 transition-colors" title="Ubah Transaksi">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                         </a>
+                                        @if($approval)
+                                        <a href="{{ route('bank-transactions.edit', $transaction) }}#hapus" class="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title="Ajukan Hapus Transaksi">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </a>
+                                        @else
                                         <form action="{{ route('bank-transactions.destroy', $transaction) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus transaksi ini? Saldo akan dikoreksi otomatis.')">
                                             @csrf
                                             @method('DELETE')
@@ -99,6 +107,8 @@
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                             </button>
                                         </form>
+                                        @endif
+                                        @endif
                                     </div>
                                 </td>
                                 @endif

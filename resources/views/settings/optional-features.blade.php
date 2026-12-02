@@ -6,6 +6,7 @@
         F::MERGE_INVOICE => ['Gabung invoice', 'receipt', 'Saat invoice bulan baru terbit, tunggakan lama yang belum dibayar ikut dimasukkan sehingga pelanggan cukup membayar satu tagihan.'],
         F::SKIP_SUSPENDED => ['Stop tagihan isolir', 'ban', 'Jangan terbitkan invoice untuk periode di mana pelanggan terisolir penuh.'],
         F::SESSION_LOCK => ['Kunci sesi', 'lock-closed', 'Setelah admin memutus (kick) atau force close sesi, login PPPoE pelanggan ditolak sementara agar modem tidak langsung tersambung lagi.'],
+        F::CASH_APPROVAL => ['Persetujuan kas', 'check-circle', 'Ubah & hapus transaksi Kas & Bank harus disetujui administrator lain sebelum saldo dan jurnal berubah.'],
     ];
 @endphp
 <x-app-layout>
@@ -25,7 +26,7 @@
         @endif
 
         {{-- Ringkasan --}}
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             @foreach($cards as $key => [$title, $icon])
                 <a href="#{{ $key }}" class="card flex items-center gap-3 p-3.5 transition hover:border-primary-300 dark:hover:border-primary-500/40">
                     <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg {{ $enabled[$key] ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-surface-100 text-surface-400 dark:bg-surface-800' }}"><x-icon :name="$icon" class="h-[18px] w-[18px]" /></span>
@@ -147,6 +148,23 @@
                     </ul>
                 </div>
             @endif
+        </section>
+
+        {{-- 5. Persetujuan kas --}}
+        <section id="{{ F::CASH_APPROVAL }}" class="card scroll-mt-24">
+            @include('settings.partials.feature-head', ['key' => F::CASH_APPROVAL, 'card' => $cards[F::CASH_APPROVAL], 'on' => $enabled[F::CASH_APPROVAL]])
+            <form method="POST" action="{{ route('settings.features.update', F::CASH_APPROVAL) }}" class="card-body space-y-4">
+                @csrf
+                <ul class="list-disc space-y-1 pl-5 text-sm text-surface-600 dark:text-surface-300">
+                    <li><strong>Administrator</strong> atau <strong>Finance</strong> mengajukan ubah/hapus transaksi di Kas & Bank dengan <strong>alasan</strong>; saldo & jurnal belum berubah.</li>
+                    <li><strong>Administrator lain</strong> (bukan yang mengajukan) menyetujui atau menolak di <a href="{{ route('bank-transactions.approvals') }}" class="font-semibold underline">Keuangan › Persetujuan Kas</a>. Pemeriksaan tutup buku, gaji, pinjaman & transfer diulang saat disetujui; transaksi yang berubah setelah diajukan harus diajukan ulang.</li>
+                    <li>Pengajuan, persetujuan & penolakan tercatat di Log Aktivitas. Transaksi baru (pemasukan, pengeluaran, transfer) tidak perlu persetujuan.</li>
+                    <li>Butuh minimal <strong>2 Administrator aktif</strong> (sekarang {{ $administratorCount }}). Menonaktifkan tidak menghapus pengajuan yang masih menunggu ({{ $pendingCashRequests }}); pengajuan itu tetap bisa disetujui/ditolak.</li>
+                </ul>
+                <input type="hidden" name="enabled" value="{{ $enabled[F::CASH_APPROVAL] ? 0 : 1 }}">
+                @include('settings.partials.feature-actions', ['on' => $enabled[F::CASH_APPROVAL], 'toggleOnly' => true,
+                    'confirmOn' => 'Aktifkan persetujuan kas? Ubah & hapus transaksi Kas & Bank harus disetujui administrator lain.'])
+            </form>
         </section>
     </div>
 </x-app-layout>

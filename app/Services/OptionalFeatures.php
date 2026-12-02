@@ -16,8 +16,9 @@ class OptionalFeatures
     public const MERGE_INVOICE = 'merge_invoice';
     public const SKIP_SUSPENDED = 'skip_suspended_billing';
     public const SESSION_LOCK = 'session_lock';
+    public const CASH_APPROVAL = 'cash_approval';
 
-    public const FEATURES = [self::LATE_FEE, self::MERGE_INVOICE, self::SKIP_SUSPENDED, self::SESSION_LOCK];
+    public const FEATURES = [self::LATE_FEE, self::MERGE_INVOICE, self::SKIP_SUSPENDED, self::SESSION_LOCK, self::CASH_APPROVAL];
 
     public const LATE_FEE_MAX_PERCENT = 50;
     public const LATE_FEE_MAX_DAYS = 90;

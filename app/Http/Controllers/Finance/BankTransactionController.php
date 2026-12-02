@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Finance;
 
+use App\Services\Finance\CashChangeService;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\BankTransaction;
@@ -172,20 +173,12 @@ class BankTransactionController extends Controller
         return redirect()->route('bank-accounts.index')->with('success', 'Pemasukan berhasil dicatat.');
     }
 
-    public function edit(BankTransaction $bankTransaction)
+    public function edit(BankTransaction $bankTransaction, CashChangeService $changes)
     {
-        // Strict Authorization: Only Administrator
-        if (!auth()->user()->isAdministrator()) {
-            abort(403, 'Hanya Administrator yang diperbolehkan mengedit transaksi.');
-        }
+        abort_unless(CashChangeService::canChange(auth()->user()), 403, 'Hanya Administrator yang diperbolehkan mengedit transaksi.');
 
-        if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
-            return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
-        }
-        $loanRef = \App\Models\Hr\EmployeeLoan::where('bank_transaction_id', $bankTransaction->id)->value('loan_number')
-            ?? \App\Models\Hr\EmployeeLoanPayment::where('bank_transaction_id', $bankTransaction->id)->first()?->loan?->loan_number;
-        if ($loanRef) {
-            return back()->with('error', "Mutasi ini bagian dari pinjaman karyawan {$loanRef}. Tidak bisa diubah/dihapus di sini.");
+        if ($block = $changes->blockReason($bankTransaction)) {
+            return back()->with('error', $block);
         }
 
         $accounts = BankAccount::where('is_active', true)->orderBy('bank_name')->get();
@@ -195,116 +188,70 @@ class BankTransactionController extends Controller
             ->orderBy('code')
             ->get();
 
-        return view('finance.bank-transactions.edit', compact('bankTransaction', 'accounts', 'categories'));
+        return view('finance.bank-transactions.edit', [
+            'bankTransaction' => $bankTransaction, 'accounts' => $accounts, 'categories' => $categories,
+            'approval' => CashChangeService::approvalEnabled(), 'pending' => $changes->pendingFor($bankTransaction),
+        ]);
     }
 
-    public function update(Request $request, BankTransaction $bankTransaction)
+    public function update(Request $request, BankTransaction $bankTransaction, CashChangeService $changes)
     {
-        // Strict Authorization: Only Administrator
-        if (!auth()->user()->isAdministrator()) {
-            abort(403, 'Hanya Administrator yang diperbolehkan mengedit transaksi.');
-        }
+        abort_unless(CashChangeService::canChange(auth()->user()), 403, 'Hanya Administrator yang diperbolehkan mengedit transaksi.');
+        $approval = CashChangeService::approvalEnabled();
 
-        $request->validate([
+        $data = $request->validate([
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'reference_number' => 'nullable|string|max:255',
             'chart_of_account_id' => ['nullable', 'exists:chart_of_accounts,id', new \App\Rules\PostableAccount],
-        ]);
+            'reason' => [$approval ? 'required' : 'nullable', 'string', 'max:500'],
+        ], [], ['reason' => 'alasan perubahan']);
+        $reason = (string) ($data['reason'] ?? '');
+        unset($data['reason']);
 
-        if ($locked = $this->lockedPeriodMessage($bankTransaction->transaction_date, $request->transaction_date)) {
-            return back()->withInput()->with('error', $locked);
-        }
-        $partner = $bankTransaction->transferPartner();
-        if ($partner && (round((float) $request->amount, 2) !== round((float) $bankTransaction->amount, 2)
-            || $request->transaction_date !== $bankTransaction->transaction_date?->toDateString() || $request->chart_of_account_id)) {
-            return back()->withInput()->with('error', 'Ini transaksi transfer antar rekening: nominal, tanggal & akun tidak bisa diubah dari satu sisi. Hapus transfernya lalu buat ulang.');
-        }
-
-        DB::transaction(function () use ($request, $bankTransaction) {
-            // 1. Reverse old balance
-            $bankTransaction->updateBalance(true);
-
-            // 2. Delete old journal
-            \App\Models\Journal::where('reference', 'TRX-' . $bankTransaction->id)->delete();
-
-            // 3. Update the transaction
-            $bankTransaction->update([
-                'description' => $request->description,
-                'amount' => $request->amount,
-                'transaction_date' => $request->transaction_date,
-                'reference_number' => $request->reference_number,
-                'chart_of_account_id' => $request->chart_of_account_id,
-            ]);
-
-            // 4. Re-apply new balance
-            $bankTransaction->refresh();
-            $bankTransaction->updateBalance();
-
-            // 5. Re-create journal
+        if ($approval) {
             try {
-                (new \App\Services\AccountingService())->recordBankTransaction($bankTransaction);
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("Re-journal failed for TRX-{$bankTransaction->id}: " . $e->getMessage());
+                $changes->request($bankTransaction, 'edit', $data, $reason, auth()->user());
+            } catch (\DomainException $e) {
+                return back()->withInput()->with('error', $e->getMessage());
             }
-        });
+
+            return redirect()->route('bank-accounts.show', $bankTransaction->bank_account_id)
+                ->with('success', 'Perubahan diajukan. Saldo & jurnal baru berubah setelah disetujui administrator lain (Keuangan › Persetujuan Kas).');
+        }
+
+        if ($block = $changes->blockReason($bankTransaction, $data)) {
+            return back()->withInput()->with('error', $block);
+        }
+        $changes->applyUpdate($bankTransaction, $data);
 
         return redirect()->route('bank-accounts.show', $bankTransaction->bank_account_id)
             ->with('success', 'Transaksi berhasil diperbarui dan saldo telah dikoreksi.');
     }
 
-    public function destroy(BankTransaction $bankTransaction)
+    public function destroy(Request $request, BankTransaction $bankTransaction, CashChangeService $changes)
     {
-        // Strict Authorization: Only Administrator
-        if (!auth()->user()->isAdministrator()) {
-            abort(403, 'Hanya Administrator yang diperbolehkan menghapus transaksi.');
-        }
+        abort_unless(CashChangeService::canChange(auth()->user()), 403, 'Hanya Administrator yang diperbolehkan menghapus transaksi.');
 
-        if ($run = \App\Models\Hr\PayrollRun::where('bank_transaction_id', $bankTransaction->id)->first()) {
-            return back()->with('error', "Mutasi ini adalah pembayaran gaji {$run->label()} (jurnal PAYROLL-PAY-{$run->period}). Tidak bisa diubah/dihapus di sini.");
-        }
-        $loanRef = \App\Models\Hr\EmployeeLoan::where('bank_transaction_id', $bankTransaction->id)->value('loan_number')
-            ?? \App\Models\Hr\EmployeeLoanPayment::where('bank_transaction_id', $bankTransaction->id)->first()?->loan?->loan_number;
-        if ($loanRef) {
-            return back()->with('error', "Mutasi ini bagian dari pinjaman karyawan {$loanRef}. Tidak bisa diubah/dihapus di sini.");
-        }
-
-        $related = $bankTransaction->related_transaction_id ? BankTransaction::find($bankTransaction->related_transaction_id) : null;
-        if ($locked = $this->lockedPeriodMessage($bankTransaction->transaction_date, $related?->transaction_date)) {
-            return back()->with('error', $locked);
-        }
-
-        $accountName = $bankTransaction->bankAccount->bank_name;
-        
-        DB::transaction(function () use ($bankTransaction) {
-            // If it has a related transaction (Transfer/Deposit), delete that too
-            if ($bankTransaction->related_transaction_id) {
-                $related = BankTransaction::find($bankTransaction->related_transaction_id);
-                if ($related) {
-                    $related->delete();
-                }
+        if (CashChangeService::approvalEnabled()) {
+            $reason = (string) $request->validate(['reason' => 'required|string|max:500'], [], ['reason' => 'alasan penghapusan'])['reason'];
+            try {
+                $changes->request($bankTransaction, 'delete', null, $reason, auth()->user());
+            } catch (\DomainException $e) {
+                return back()->with('error', $e->getMessage());
             }
-            
-            $bankTransaction->delete();
-        });
+
+            return redirect()->route('bank-accounts.show', $bankTransaction->bank_account_id)
+                ->with('success', 'Penghapusan diajukan. Transaksi baru terhapus setelah disetujui administrator lain (Keuangan › Persetujuan Kas).');
+        }
+
+        if ($block = $changes->blockReason($bankTransaction, null, true)) {
+            return back()->with('error', $block);
+        }
+        $accountName = $bankTransaction->bankAccount->bank_name;
+        $changes->applyDelete($bankTransaction);
 
         return back()->with('success', "Transaksi pada rekening {$accountName} berhasil dihapus dan saldo telah dikoreksi.");
-    }
-
-    /**
-     * Transaksi di periode yang sudah tutup buku tidak boleh diubah/dihapus: jurnalnya tidak bisa dibuat ulang di periode
-     * terkunci (dulu jurnal lama terhapus dan tidak terganti, sehingga laporan periode itu berubah diam-diam).
-     */
-    private function lockedPeriodMessage(...$dates): ?string
-    {
-        foreach (array_filter($dates) as $date) {
-            if (is_accounting_locked($date)) {
-                return 'Periode ' . \Carbon\Carbon::parse($date)->locale('id')->translatedFormat('F Y') . ' sudah tutup buku. '
-                    . 'Buka periode itu dulu di Akuntansi › Tutup Buku, ubah transaksinya, lalu tutup kembali.';
-            }
-        }
-
-        return null;
     }
 }

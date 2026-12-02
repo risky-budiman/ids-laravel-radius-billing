@@ -32,6 +32,8 @@ class OptionalFeaturesController extends Controller
             'suspendedCount' => Customer::where('status', Customer::STATUS_SUSPENDED)->count(),
             'lockMinutes' => OptionalFeatures::sessionLockMinutes(),
             'activeLocks' => $locks->active(),
+            'administratorCount' => \App\Models\User::where('role', \App\Models\User::ROLE_ADMINISTRATOR)->where('is_active', true)->count(),
+            'pendingCashRequests' => \App\Models\BankTransactionChangeRequest::pending()->count(),
         ]);
     }
 
@@ -67,6 +69,11 @@ class OptionalFeaturesController extends Controller
             OptionalFeatures::set('session_lock_minutes', (string) $data['session_lock_minutes']);
         }
 
+        // Persetujuan kas butuh pemeriksa: pengajuan administrator harus disetujui administrator LAIN
+        if ($on && $feature === OptionalFeatures::CASH_APPROVAL && ! OptionalFeatures::enabled($feature)
+            && \App\Models\User::where('role', \App\Models\User::ROLE_ADMINISTRATOR)->where('is_active', true)->count() < 2) {
+            return back()->withErrors(['enabled' => 'Persetujuan kas butuh minimal 2 akun Administrator aktif (yang mengajukan tidak bisa menyetujui sendiri).']);
+        }
         $was = OptionalFeatures::enabled($feature);
         if ($was !== $on) {
             OptionalFeatures::setEnabled($feature, $on);
@@ -98,6 +105,7 @@ class OptionalFeaturesController extends Controller
             OptionalFeatures::MERGE_INVOICE => 'Gabung invoice',
             OptionalFeatures::SKIP_SUSPENDED => 'Stop tagihan isolir',
             OptionalFeatures::SESSION_LOCK => 'Kunci sesi',
+            OptionalFeatures::CASH_APPROVAL => 'Persetujuan kas',
         ][$feature] ?? $feature;
     }
 }

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.21.0] - 2026-12-02
+
+### Fitur baru
+- **finance:** Optional maker-checker approval for editing and deleting cash transactions
+
 ## [v1.20.0] - 2026-12-02
 
 ### Fitur baru

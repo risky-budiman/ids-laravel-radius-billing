@@ -128,6 +128,11 @@ class SidebarMenu
             $finance[] = self::link('Kas & Bank', 'bank-accounts.index', 'credit-card', ['bank-accounts.*', 'bank-transactions.*']);
             $finance[] = self::link('Rekening Koran', 'bank-statement.index', 'receipt', ['bank-statement.*']);
         }
+        // Persetujuan kas (fitur opsional): administrator memeriksa, finance melihat pengajuannya
+        if (($u->isAdministrator() || $isFinance) && \App\Services\Finance\CashChangeService::approvalEnabled()) {
+            $pendingCash = \App\Models\BankTransactionChangeRequest::pending()->count();
+            $finance[] = self::link('Persetujuan Kas', 'bank-transactions.approvals', 'check-circle', ['bank-transactions.approvals*'], [], $pendingCash ? (string) $pendingCash : null);
+        }
         // Route accounting.* untuk administrator, admin & finance; manajemen hanya laporan (disaring RouteAccess).
         if ($isAdmin || $isFinance || $isManajemen) {
             $finance[] = self::link('Mutasi Bank', 'bank-mutations.index', 'inbox', ['bank-mutations.*']);

@@ -399,6 +399,12 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
             Route::get('income', [\App\Http\Controllers\Finance\BankTransactionController::class, 'income'])->name('bank-transactions.income');
             Route::post('income', [\App\Http\Controllers\Finance\BankTransactionController::class, 'processIncome'])->name('bank-transactions.process-income');
             
+            // Persetujuan kas (maker-checker): finance ikut lewat RouteAccess::GRANTS (bank-transactions.*)
+            Route::get('transactions/approvals', [\App\Http\Controllers\Finance\CashApprovalController::class, 'index'])->name('bank-transactions.approvals');
+            Route::post('transactions/approvals/{changeRequest}/approve', [\App\Http\Controllers\Finance\CashApprovalController::class, 'approve'])->name('bank-transactions.approvals.approve');
+            Route::post('transactions/approvals/{changeRequest}/reject', [\App\Http\Controllers\Finance\CashApprovalController::class, 'reject'])->name('bank-transactions.approvals.reject');
+            Route::post('transactions/approvals/{changeRequest}/cancel', [\App\Http\Controllers\Finance\CashApprovalController::class, 'cancel'])->name('bank-transactions.approvals.cancel');
+
             Route::get('transactions/{bankTransaction}/edit', [\App\Http\Controllers\Finance\BankTransactionController::class, 'edit'])->name('bank-transactions.edit');
             Route::put('transactions/{bankTransaction}', [\App\Http\Controllers\Finance\BankTransactionController::class, 'update'])->name('bank-transactions.update');
             Route::delete('transactions/{bankTransaction}', [\App\Http\Controllers\Finance\BankTransactionController::class, 'destroy'])->name('bank-transactions.destroy');

@@ -66,6 +66,17 @@
                     </div>
                 </div>
 
+                @if($pending)
+                <div class="mx-8 mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-300">
+                    Sudah ada pengajuan <strong>{{ $pending->action === 'delete' ? 'hapus' : 'ubah' }}</strong> dari {{ $pending->requester?->name }} ({{ $pending->created_at->format('d/m/Y H:i') }}) yang menunggu persetujuan.
+                    <a href="{{ route('bank-transactions.approvals') }}" class="font-semibold underline">Lihat di Persetujuan Kas</a>.
+                </div>
+                @elseif($approval)
+                <div class="mx-8 mt-6 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:border-indigo-800/50 dark:bg-indigo-900/20 dark:text-indigo-300">
+                    Persetujuan kas aktif: perubahan atau penghapusan di sini <strong>diajukan</strong> dulu dan baru berlaku setelah disetujui administrator lain.
+                </div>
+                @endif
+
                 <form action="{{ route('bank-transactions.update', $bankTransaction) }}" method="POST" class="p-8">
                     @csrf
                     @method('PUT')
@@ -116,17 +127,43 @@
                         </div>
                     </div>
 
+                    @if($approval)
+                    <div class="mb-6">
+                        <label for="reason" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Alasan perubahan</label>
+                        <textarea id="reason" name="reason" rows="2" maxlength="500" required class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl shadow-sm focus:border-amber-500 focus:ring-amber-500" placeholder="Contoh: salah ketik nominal, seharusnya sesuai nota Rp 150.000">{{ old('reason') }}</textarea>
+                        @error('reason') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                    </div>
+                    @endif
+
                     <div class="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-gray-700">
                         <a href="{{ route('bank-accounts.show', $bankTransaction->bank_account_id) }}" class="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors">
                             ← Kembali ke mutasi
                         </a>
                         <button type="submit" class="inline-flex items-center px-10 py-4 bg-amber-600 border border-transparent rounded-xl font-bold text-white  hover:bg-amber-700 active:bg-amber-900 focus:outline-none focus:border-amber-900 focus:ring ring-amber-300 transition ease-in-out duration-150 shadow-sm">
-                            Simpan Perubahan
+                            {{ $approval ? 'Ajukan Perubahan' : 'Simpan Perubahan' }}
                             <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                         </button>
                     </div>
                 </form>
             </div>
+
+            @if($approval && ! $pending)
+            <div id="hapus" class="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-red-100 dark:border-red-900/50 overflow-hidden scroll-mt-24">
+                <form action="{{ route('bank-transactions.destroy', $bankTransaction) }}" method="POST" class="p-8 space-y-4"
+                      onsubmit="return confirm('Ajukan penghapusan transaksi ini? Transaksi baru terhapus setelah disetujui administrator lain.')">
+                    @csrf
+                    @method('DELETE')
+                    <h3 class="font-bold text-red-700 dark:text-red-400">Ajukan Hapus Transaksi</h3>
+                    <div>
+                        <label for="delete_reason" class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Alasan penghapusan</label>
+                        <textarea id="delete_reason" name="reason" rows="2" maxlength="500" required class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl shadow-sm focus:border-red-500 focus:ring-red-500" placeholder="Contoh: transaksi tercatat dua kali"></textarea>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="inline-flex items-center px-6 py-3 bg-red-600 rounded-xl font-bold text-white hover:bg-red-700 shadow-sm">Ajukan Hapus</button>
+                    </div>
+                </form>
+            </div>
+            @endif
         </div>
     </div>
 

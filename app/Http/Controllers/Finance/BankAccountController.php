@@ -95,7 +95,12 @@ class BankAccountController extends Controller
 
         $transactions = $bankAccount->transactions()->orderBy('transaction_date', 'desc')->paginate(20);
         
-        return view('finance.bank-accounts.show', compact('bankAccount', 'transactions'));
+        $canChange = \App\Services\Finance\CashChangeService::canChange(auth()->user());
+        $approval = \App\Services\Finance\CashChangeService::approvalEnabled();
+        $pendingIds = \App\Models\BankTransactionChangeRequest::pending()
+            ->whereIn('bank_transaction_id', $transactions->pluck('id'))->pluck('id', 'bank_transaction_id')->all();
+
+        return view('finance.bank-accounts.show', compact('bankAccount', 'transactions', 'canChange', 'approval', 'pendingIds'));
     }
 
     public function edit(BankAccount $bankAccount)
