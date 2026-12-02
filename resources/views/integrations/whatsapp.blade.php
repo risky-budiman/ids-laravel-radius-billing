@@ -49,6 +49,25 @@
                             </div>
                         </div>
 
+                        <div class="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-3">
+                            <label class="flex items-center text-sm cursor-pointer select-none">
+                                <input type="checkbox" name="whatsapp_auto_retry" value="1" {{ get_setting('whatsapp_auto_retry', '1') !== '0' ? 'checked' : '' }} class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                                <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">Kirim ulang otomatis pesan yang gagal</span>
+                            </label>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <x-input-label value="Maksimal Kirim Ulang per Pesan" />
+                                    <x-text-input name="whatsapp_auto_retry_max" type="number" min="1" max="10" value="{{ get_setting('whatsapp_auto_retry_max', 3) }}" class="mt-1 w-full" />
+                                    <p class="text-[11px] text-gray-500 mt-1">Dicoba lagi 10 menit, 30 menit, lalu tiap 2 jam setelah gagal.</p>
+                                </div>
+                                <div>
+                                    <x-input-label value="Batas Umur Pesan (Jam)" />
+                                    <x-text-input name="whatsapp_auto_retry_hours" type="number" min="1" max="72" value="{{ get_setting('whatsapp_auto_retry_hours', 6) }}" class="mt-1 w-full" />
+                                    <p class="text-[11px] text-gray-500 mt-1">Pesan yang lebih tua tidak dikirim ulang (isinya bisa sudah tidak relevan). Kode OTP tidak pernah dikirim ulang.</p>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="pt-4 flex items-center justify-between border-t border-gray-100 dark:border-gray-700">
                             <label class="flex items-center text-sm cursor-pointer select-none">
                                 <input type="checkbox" name="whatsapp_enable_delay" value="1" {{ get_setting('whatsapp_enable_delay', true) ? 'checked' : '' }} class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">

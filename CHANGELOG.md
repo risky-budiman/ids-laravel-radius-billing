@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.20.0] - 2026-12-02
+
+### Fitur baru
+- **whatsapp:** Automatically resend failed WhatsApp messages
+
 ## [v1.19.0] - 2026-12-02
 
 ### Fitur baru

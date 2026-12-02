@@ -16,6 +16,8 @@ Schedule::command('app:auto-dismantle')->dailyAt('01:30')->withoutOverlapping(30
 Schedule::command('app:ticket-sla-alerts')->everyFifteenMinutes()->withoutOverlapping(10);
 // Pengingat tagihan WhatsApp H-3 / H-1 / hari H (template invoice_reminder, setting invoice_reminder_days)
 Schedule::command('app:send-invoice-reminders')->dailyAt('09:00')->withoutOverlapping(60);
+// Kirim ulang otomatis WhatsApp yang gagal (jadwal per pesan di whatsapp_logs.next_retry_at)
+Schedule::command('whatsapp:retry-failed')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
 Schedule::command('app:backup-database')->dailyAt('02:30')->withoutOverlapping(120);
 // Masa simpan log (Log Aktivitas). Bawaan tidak menghapus apa pun; berjalan setelah backup harian.
 Schedule::command('logs:prune')->dailyAt('03:45')->withoutOverlapping(120);

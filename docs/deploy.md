@@ -26,7 +26,7 @@ php artisan optimize:clear && php artisan optimize
 
 | Proses | Cara | Kegunaan |
 |---|---|---|
-| **Jadwal** | cron tiap menit: `* * * * * cd /path/app && php artisan schedule:run >> /dev/null 2>&1` | Billing 00:01, pengingat 09:00, backup 02:30, SLA tiket, masa tenggang aktivasi, sinkron pemakaian, NOC, **impor pelanggan besar** (antrean `imports`), **Alpa otomatis** absensi 23:55. |
+| **Jadwal** | cron tiap menit: `* * * * * cd /path/app && php artisan schedule:run >> /dev/null 2>&1` | Billing 00:01, pengingat 09:00, backup 02:30, SLA tiket, masa tenggang aktivasi, sinkron pemakaian, NOC, **impor pelanggan besar** (antrean `imports`), **Alpa otomatis** absensi 23:55, **kirim ulang WhatsApp gagal** tiap 10 menit. |
 | **Worker antrean** | supervisor: `php artisan queue:work --sleep=3 --tries=3 --max-time=3600` | Pembuatan invoice & isolir dari billing harian, pesan WhatsApp (tagihan, tiket ke grup), pindai OLT, catatan Pekerjaan di OLT. |
 
 > **Sebelum menyalakan worker pertama kali** (keputusan 02/12: hapus job lama, lalu jalankan):

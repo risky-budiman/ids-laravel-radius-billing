@@ -63,7 +63,7 @@ class WhatsAppService
         if ($gateways->isEmpty()) {
             $error = 'WhatsApp Notification: No active gateway configured.';
             Log::warning($error);
-            if ($log) $log->update(['status' => 'failed', 'error_reason' => $error]);
+            $this->markFailed($log, $message, $error);
             return false;
         }
 
@@ -86,15 +86,39 @@ class WhatsAppService
             }
 
             if ($success) {
-                if ($log) $log->update(['status' => 'sent', 'provider' => $gateway->provider]);
+                if ($log) $log->update(['status' => 'sent', 'provider' => $gateway->provider, 'error_reason' => null, 'next_retry_at' => null]);
                 return true;
             } else {
                 $lastError .= "[{$gateway->provider} Failed] ";
             }
         }
 
-        if ($log) $log->update(['status' => 'failed', 'error_reason' => $lastError ?: 'All gateways failed.']);
+        $this->markFailed($log, $message, $lastError ?: 'All gateways failed.');
         return false;
+    }
+
+    /** Jeda kirim ulang otomatis (menit) setelah gagal ke-1, ke-2, ke-3, dst. */
+    public const RETRY_BACKOFF_MINUTES = [10, 30, 120];
+
+    /**
+     * Catat kegagalan dan jadwalkan kirim ulang otomatis (whatsapp:retry-failed) bila:
+     * fitur aktif, batas percobaan belum habis, pesan belum terlalu lama, dan isi yang tersimpan di riwayat
+     * sama dengan yang dikirim (pesan OTP disimpan tersamar, jadi tidak pernah dikirim ulang).
+     */
+    protected function markFailed(?\App\Models\WhatsappLog $log, string $message, string $error): void
+    {
+        if (! $log) {
+            return;
+        }
+        $attempts = (int) $log->attempts + 1;
+        $next = null;
+        $maxRetries = (int) get_setting('whatsapp_auto_retry_max', 3);
+        $maxAgeHours = (int) get_setting('whatsapp_auto_retry_hours', 6);
+        if ((string) get_setting('whatsapp_auto_retry', '1') !== '0' && $attempts <= $maxRetries && $log->message === $message
+            && $log->created_at && $log->created_at->gt(now()->subHours($maxAgeHours))) {
+            $next = now()->addMinutes(self::RETRY_BACKOFF_MINUTES[min($attempts, count(self::RETRY_BACKOFF_MINUTES)) - 1]);
+        }
+        $log->update(['status' => 'failed', 'error_reason' => $error, 'attempts' => $attempts, 'next_retry_at' => $next]);
     }
 
     protected function sendViaFonnte($gateway, $target, $message)

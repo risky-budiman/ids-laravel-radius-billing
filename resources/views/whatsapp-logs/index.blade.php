@@ -182,6 +182,11 @@
                                             <svg class="mr-1 h-3 w-3" fill="currentColor" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>
                                             Gagal
                                         </span>
+                                        @if($log->next_retry_at)
+                                            <div class="text-[11px] text-gray-500 mt-1" title="Percobaan gagal: {{ $log->attempts }}">Kirim ulang otomatis {{ $log->next_retry_at->format('H:i') }}</div>
+                                        @elseif($log->attempts > 1)
+                                            <div class="text-[11px] text-gray-500 mt-1">Gagal {{ $log->attempts }}× · tidak dicoba lagi</div>
+                                        @endif
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
                                             <svg class="mr-1 h-3 w-3" fill="currentColor" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>

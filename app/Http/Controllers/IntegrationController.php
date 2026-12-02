@@ -46,6 +46,8 @@ class IntegrationController extends Controller
         $request->validate([
             'whatsapp_delay_min' => 'required|integer|min:1|max:60',
             'whatsapp_delay_max' => 'required|integer|min:1|max:120',
+            'whatsapp_auto_retry_max' => 'nullable|integer|min:1|max:10',
+            'whatsapp_auto_retry_hours' => 'nullable|integer|min:1|max:72',
         ]);
 
         $min = (int) $request->whatsapp_delay_min;
@@ -69,6 +71,14 @@ class IntegrationController extends Controller
             ['key' => 'whatsapp_enable_delay'],
             ['value' => $request->has('whatsapp_enable_delay') ? '1' : '0', 'type' => 'boolean']
         );
+
+        // Kirim ulang otomatis pesan gagal (whatsapp:retry-failed)
+        \App\Models\Setting::updateOrCreate(['key' => 'whatsapp_auto_retry'],
+            ['value' => $request->has('whatsapp_auto_retry') ? '1' : '0', 'type' => 'boolean']);
+        foreach (['whatsapp_auto_retry_max' => 3, 'whatsapp_auto_retry_hours' => 6] as $key => $default) {
+            \App\Models\Setting::updateOrCreate(['key' => $key],
+                ['value' => (string) ($request->filled($key) ? (int) $request->input($key) : $default), 'type' => 'integer']);
+        }
 
         \Illuminate\Support\Facades\Cache::forget('app_settings');
 

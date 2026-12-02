@@ -13,7 +13,7 @@
 | **Pengaturan Instalasi** | Berita Acara instalasi & invoice biaya instalasi (batas bayar sebelum isolir). |
 | **Data Master** | Wilayah, STO, STB, ODC, ODP (dipakai kode pelanggan & lokasi). |
 | **Integrasi** | Payment Gateway, WhatsApp Gateway, Server GenieACS (dengan login NBI), Bot NOC (peringatan OLT/ONU). |
-| **Template / Broadcast / Riwayat Pesan** | Template WhatsApp (tagihan, pengingat, isolir, OTP, …), kirim broadcast, riwayat pengiriman. |
+| **Template / Broadcast / Riwayat Pesan** | Template WhatsApp (tagihan, pengingat, isolir, OTP, …), kirim broadcast, riwayat pengiriman (pesan gagal menampilkan jadwal kirim ulang otomatis; lihat di bawah). |
 | **Log Aktivitas** | Siapa mengubah apa & kapan (nilai lama → baru; data rahasia disamarkan). **Masa simpan log** di halaman yang sama (lihat di bawah). |
 | **Sistem & Log** | Log server dan pembaruan sistem. |
 | **Catatan Rilis** | Perubahan per versi, disusun otomatis dari riwayat rilis (`CHANGELOG.md`); tidak ada isian manual. Administrator hanya bisa menghapus entri yatim yang tidak ada di riwayat rilis (mis. sisa penomoran lama). |
@@ -23,6 +23,12 @@
 
 - **PPN**: `Keuangan › Pusat Pajak PPN` — tarif & mode (per pelanggan atau global).
 - **Tutup Buku**: `Keuangan › Laporan Keuangan › Tutup Buku` — transaksi sebelum tanggal tutup buku tidak bisa ditambah, diubah atau dihapus.
+
+## Kirim Ulang Otomatis WhatsApp
+
+Pesan WhatsApp yang gagal (gateway mati, semua gateway menolak, belum ada gateway aktif) **dikirim ulang otomatis** 10 menit, 30 menit, lalu tiap 2 jam setelah gagal, maksimal **3 kali** per pesan, dan hanya untuk pesan yang umurnya **di bawah 6 jam** (pesan yang lebih tua bisa sudah tidak relevan). Ketiganya diatur di `Integrasi › WhatsApp › Proteksi Anti-Ban` (centang *Kirim ulang otomatis pesan yang gagal*). Kode OTP portal tidak pernah dikirim ulang (kodenya kedaluwarsa 5 menit dan riwayat hanya menyimpan versi tersamar).
+
+Di **Riwayat Pesan**, pesan gagal menampilkan *Kirim ulang otomatis HH:MM* atau *Gagal N× · tidak dicoba lagi*; tombol kirim ulang manual tetap ada. Dijalankan scheduler tiap 10 menit (`php artisan whatsapp:retry-failed`, maks. 30 pesan per putaran dengan jeda anti-ban).
 
 ## Backup ke Google Drive
 

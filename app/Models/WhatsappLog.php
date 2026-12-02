@@ -10,6 +10,14 @@ class WhatsappLog extends Model
         'target_phone',
         'message',
         'status',
+        'provider',
         'error_reason',
+        'attempts',
+        'next_retry_at',
+    ];
+
+    protected $casts = [
+        'attempts' => 'integer',
+        'next_retry_at' => 'datetime',
     ];
 }
