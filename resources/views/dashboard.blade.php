@@ -5,6 +5,7 @@
     $isKasir = $u->isKasir();
     $isTeknisi = $u->isTeknisi();
     $isSales = $u->isSales();
+    $seesFinance = $u->canSeeFinance();   // admin, finance & manajemen
 
     $rp = fn ($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
     $bytes = fn ($b) => $b >= 1073741824
@@ -68,7 +69,7 @@
                 </x-slot>
             </x-stat-card>
 
-            @if($isAdmin)
+            @if($seesFinance)
                 <x-stat-card label="Kas Terkumpul" :value="$rp($cashRevenue)" icon="cash" tone="info"
                              :hint="'Invoice lunas · ' . $period" />
 
@@ -85,7 +86,7 @@
         </section>
 
         {{-- ================= Keuangan (admin) ================= --}}
-        @if($isAdmin)
+        @if($seesFinance)
         <x-header-account-warning :postings="$headerPostings" />
         <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
             {{-- Laba rugi --}}

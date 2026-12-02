@@ -21,6 +21,9 @@ class AdminApiRole
         User::ROLE_MITRA,
         User::ROLE_CS,   // absensi, cuti & slip gaji lewat aplikasi
         User::ROLE_HR,
+        User::ROLE_FINANCE,
+        User::ROLE_SUPERVISOR,
+        User::ROLE_MANAJEMEN,
     ];
 
     /**

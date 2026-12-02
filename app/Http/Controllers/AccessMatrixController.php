@@ -70,7 +70,7 @@ class AccessMatrixController extends Controller
             $row = ['name' => $name, 'uri' => '/' . $route->uri(), 'method' => implode('|', $methods), 'read' => $methods === ['GET'] && ! in_array($last, ['create', 'edit'], true),
                 'action' => self::ACTIONS[$last] ?? str_replace(['-', '_'], ' ', $last), 'locked' => RouteAccess::isLocked($name)];
             foreach ($roles as $role) {
-                $row['default'][$role] = RouteAccess::defaultAllows($role, $lists);
+                $row['default'][$role] = RouteAccess::defaultAllows($role, $lists, $name);
                 $row['override'][$role] = RouteAccess::overrideFor($role, $name);
                 $row['allowed'][$role] = $row['override'][$role] ?? $row['default'][$role];
             }
@@ -140,7 +140,7 @@ class AccessMatrixController extends Controller
             }
             $lists = RouteAccess::roleLists($routeName) ?? [];
             // Sama dengan bawaan → tidak perlu pengecualian
-            if ($allowed === null || $allowed === RouteAccess::defaultAllows($role, $lists)) {
+            if ($allowed === null || $allowed === RouteAccess::defaultAllows($role, $lists, $routeName)) {
                 $changed += \App\Models\RolePermission::where('role', $role)->where('route', $routeName)->delete();
 
                 continue;

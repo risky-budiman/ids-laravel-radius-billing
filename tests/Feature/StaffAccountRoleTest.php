@@ -101,7 +101,7 @@ class StaffAccountRoleTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create(['role' => 'administrator', 'is_active' => true]));
 
-        $this->postJson('/api/v1/admin/admin/users', ['name' => 'X', 'email' => 'x@a.id', 'password' => 'rahasia123', 'role' => 'finance'])
+        $this->postJson('/api/v1/admin/admin/users', ['name' => 'X', 'email' => 'x@a.id', 'password' => 'rahasia123', 'role' => 'gudang'])   // role yang tidak ada (finance kini role nyata)
             ->assertStatus(422)->assertJsonValidationErrors('role');
         $this->postJson('/api/v1/admin/admin/users', ['name' => 'X', 'email' => 'x@a.id', 'password' => '123456', 'role' => 'cs'])
             ->assertStatus(422)->assertJsonValidationErrors('password');

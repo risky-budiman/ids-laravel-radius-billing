@@ -15,6 +15,9 @@ Keamanan sistem bergantung pada pengelolaan akun staf dan hak aksesnya.
 | **Sales** | Mendaftarkan pelanggan baru. Hanya melihat pelanggan referalnya sendiri. Di data pelanggan hanya mengubah kontak; ganti paket lewat pengajuan; tidak melihat password PPPoE. |
 | **Customer Service (CS)** | Tiket, mendaftarkan pelanggan baru, ubah kontak pelanggan, reset FUP & putus sesi, melihat tagihan & status; ganti paket hanya lewat **pengajuan** yang disetujui admin. Bisa memakai aplikasi staf (pelanggan, tiket, absensi). |
 | **HR / Personalia** | Data karyawan, rekap & koreksi absensi, persetujuan cuti/izin/lembur, menyusun draf gaji, pengaturan HR. Menyetujui & membayar gaji bawaannya administrator. Tidak mengakses data pelanggan & keuangan. |
+| **Finance / Akuntan** | Akuntansi (jurnal, tutup buku, pajak, laporan), Kas & Bank, mutasi & rekonsiliasi bank, gateway, piutang, KPI, aset & penyusutan, komisi sales. Invoice hanya **lihat** & **hapus buku**; tidak menerima pembayaran dan tidak mengakses data pelanggan. Bagan akun (COA) & pengaturan tetap administrator. |
+| **Supervisor Teknisi / NOC** | Semua hak **Teknisi**, ditambah **Rekap Tiket** (kinerja tim). Ikut menerima notifikasi tiket baru. |
+| **Manajemen (lihat saja)** | Hanya **melihat**: dashboard lengkap (termasuk keuangan), KPI, laporan keuangan, piutang, rekap tiket, pelanggan, tiket, invoice, kas & bank. Semua form simpan/ubah/hapus ditolak. |
 | **Partner / Mitra** | Hanya halaman mitranya sendiri: pelanggan yang dibawa, komisi, saldo & pengajuan penarikan, serta profil. |
 
 Dasbor, data keuangan dan Log Aktivitas hanya tampil untuk role yang berhak (lihat *Dasbor*).
@@ -31,6 +34,8 @@ Menu **Pengaturan & Keamanan › Hak Akses per Role** (khusus administrator) men
 - Sel yang diubah dari bawaan diberi **titik biru**; pilih **Kembalikan ke bawaan** di sel itu, atau **Kembalikan semua ke bawaan** di kanan atas.
 
 Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan di server (pengguna terkait cukup memuat ulang halaman). Setiap perubahan tercatat di Log Aktivitas (`role_permissions_updated`).
+
+Role **Finance**, **Supervisor** dan **Manajemen** punya bawaan sendiri (lihat tabel peran) yang tetap bisa ditambah/dikurangi di sini; bawaannya tidak pernah melebihi hak role Admin, dan Manajemen hanya mendapat halaman baca.
 
 **Pengaman:** role **Administrator** selalu penuh; fitur bertanda 🔒 — **Kelola Staf, Hak Akses, Backup & Restore, Pembaruan sistem** — selalu khusus administrator dan tidak bisa diberikan ke role lain. Beberapa aksi punya pemeriksaan tambahan di dalam halaman (mis. kolom pelanggan khusus administrator), dan aplikasi mobile (API) memakai aturan bawaan.
 
@@ -71,6 +76,17 @@ Perubahan langsung berlaku untuk menu sidebar, tombol di halaman dan pemeriksaan
 - Bulanan: Penggajian › buat & periksa draf, lalu minta administrator menyetujui & membayar.
 - Pinjaman karyawan: setujui nominal & cicilan; pencairan dan pembayaran tunai oleh administrator.
 
+**Finance / Akuntan** — pembukuan
+- Harian: cocokkan Mutasi Bank & Rekonsiliasi, catat pemasukan/pengeluaran di Kas & Bank, pantau Piutang.
+- Bulanan: periksa laporan Laba Rugi/Neraca/Arus Kas, pajak, penyusutan aset, lalu **tutup buku**.
+- Hapus buku invoice macet. Pembayaran invoice tetap diterima kasir/admin.
+
+**Supervisor Teknisi / NOC** — koordinator lapangan
+- Semua pekerjaan teknisi (tiket, aktivasi, dismantle, NOC, OLT, GenieACS) plus **Rekap Tiket** untuk memantau beban & kinerja tim.
+
+**Manajemen (lihat saja)** — direksi/pemilik
+- Dashboard lengkap, KPI, laporan keuangan & piutang, rekap tiket. Tidak bisa mengubah data apa pun.
+
 **Mitra** — hanya halaman mitranya (pelanggan yang dibawa, komisi, penarikan).
 
 Rincian akses tiap halaman & aksi: **Hak Akses per Role**.
@@ -102,7 +118,7 @@ Aturan saat mengubah akun:
 
 ### Penanda "Juga Sales"
 
-Sakelar **Aktifkan Fungsi Sales** memberi staf internal (administrator, admin, teknisi, kasir, CS) akses sales tambahan: dashboard sales, tambah pelanggan, dan bisa dipilih sebagai referal yang mendapat komisi. Akun seperti ini ditandai label **+ Sales** di daftar staf. Penanda diabaikan untuk role Sales (sudah otomatis) dan **Mitra**.
+Sakelar **Aktifkan Fungsi Sales** memberi staf internal (administrator, admin, teknisi, kasir, CS, HR, finance, supervisor) akses sales tambahan: dashboard sales, tambah pelanggan, dan bisa dipilih sebagai referal yang mendapat komisi. Akun seperti ini ditandai label **+ Sales** di daftar staf. Penanda diabaikan untuk role Sales (sudah otomatis) dan **Mitra**.
 
 Penanda ini hanya **menambah** akses, tidak mengurangi hak role asli. Batasan khusus sales (tidak boleh menjalankan wizard aktivasi atau mengubah status pelanggan lewat aksi massal) hanya berlaku untuk akun ber-role **Sales**. Admin/administrator **+ Sales** tetap bisa mengaktivasi, mengisolir, membatalkan registrasi dan menghapus pelanggan.
 

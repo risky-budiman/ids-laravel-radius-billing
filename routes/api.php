@@ -74,7 +74,7 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
 
         // Kepegawaian: absensi, cuti/izin, lembur, slip gaji (semua karyawan internal, bukan mitra);
         // persetujuan dicek per aksi dengan hak akses rute web hr.* (bawaan HR & administrator)
-        Route::middleware('admin.role:administrator,admin,teknisi,kasir,sales,cs,hr')->prefix('hr')->group(function () {
+        Route::middleware('admin.role:administrator,admin,teknisi,kasir,sales,cs,hr,finance,supervisor,manajemen')->prefix('hr')->group(function () {
             $hr = \App\Http\Controllers\Api\v1\Admin\HrController::class;
             Route::get('/me', [$hr, 'me']);
             Route::post('/attendance/check-in', [$hr, 'checkIn'])->middleware('throttle:10,1');
@@ -163,8 +163,8 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
             Route::get('/genieacs/servers', [AdminGenieAcsController::class, 'servers']);
         });
 
-        // Finance (Fase 10) — kasir boleh lihat & catat transaksi, kelola rekening/transfer: admin
-        Route::middleware('admin.role:administrator,admin,kasir')->group(function () {
+        // Finance (Fase 10) — kasir & finance boleh lihat & catat transaksi, kelola rekening/transfer: admin
+        Route::middleware('admin.role:administrator,admin,kasir,finance')->group(function () {
             Route::get('/finance/accounts', [AdminFinanceController::class, 'accounts']);
             Route::get('/finance/transactions', [AdminFinanceController::class, 'transactions']);
             Route::post('/finance/transaction', [AdminFinanceController::class, 'recordTransaction']);

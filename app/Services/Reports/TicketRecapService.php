@@ -107,7 +107,7 @@ class TicketRecapService
      */
     private function byStaff(Collection $created, Collection $resolved): array
     {
-        $staff = User::where('role', User::ROLE_TEKNISI)->where('is_active', true)->get(['id', 'name', 'role'])
+        $staff = User::whereIn('role', [User::ROLE_TEKNISI, User::ROLE_SUPERVISOR])->where('is_active', true)->get(['id', 'name', 'role'])
             ->keyBy('id');
         foreach ($created->concat($resolved) as $t) {
             if ($t->assignee && ! $staff->has($t->assignee->id)) {

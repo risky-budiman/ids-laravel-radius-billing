@@ -35,8 +35,8 @@ class DashboardController extends Controller
         $headerPostings = collect();
 
         // Keuangan (pendapatan, laba, saldo kas, PPN, piutang) & log aktivitas hanya dihitung untuk
-        // administrator/admin; role lain melihat dasbor operasional.
-        $canSeeFinance = (bool) auth()->user()?->isAdmin();
+        // administrator/admin, finance & manajemen; role lain melihat dasbor operasional.
+        $canSeeFinance = (bool) auth()->user()?->canSeeFinance();
 
         if ($canSeeFinance) {
             $unpaidInvoices = Invoice::where('status', 'unpaid')->count();
@@ -90,7 +90,8 @@ class DashboardController extends Controller
             $cashProfit = $cashRevenue - $expense; // Laba Tunai
         }
 
-        $latestActivities = $canSeeFinance
+        // Log aktivitas memuat perubahan pengaturan & keuangan: tetap admin saja
+        $latestActivities = auth()->user()?->isAdmin()
             ? ActivityLog::with('user')->latest()->limit(10)->get()
             : collect();
 

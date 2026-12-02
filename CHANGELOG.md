@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.17.0] - 2026-12-02
+
+### Fitur baru
+- **roles:** Finance / Akuntan, Supervisor Teknisi / NOC and Manajemen (view-only) roles
+
 ## [v1.16.0] - 2026-12-02
 
 ### Fitur baru

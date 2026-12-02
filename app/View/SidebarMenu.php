@@ -41,6 +41,9 @@ class SidebarMenu
         $isSales = $u->isSales();
         $isMitra = $u->isMitra();
         $isCs = $u->isCs();
+        // Role baru (02/12): tautan tetap disaring RouteAccess::allows, jadi cukup dibuka per bagian
+        $isFinance = $u->isFinance();
+        $isManajemen = $u->isManajemen();
 
         $sections = [];
 
@@ -70,7 +73,7 @@ class SidebarMenu
             $management[] = self::link('Referal Saya', 'sales.customers', 'users');
             $management[] = self::link('Dompet & Mutasi Saya', 'sales.ledger', 'cash');
         }
-        if ($isAdmin || $isSales || $isTeknisi || $isCs) {
+        if ($isAdmin || $isSales || $isTeknisi || $isCs || $isManajemen) {
             $management[] = self::link('Pelanggan', 'customers.index', 'users', [
                 'customers.index', 'customers.create', 'customers.edit', 'customers.show',
                 'customers.import.*', 'customers.activate', 'customers.dismantle',
@@ -85,7 +88,7 @@ class SidebarMenu
             $management[] = self::link('Paket', 'packages.index', 'cube', ['packages.*']);
             $management[] = self::link('Router (NAS)', 'nas.index', 'server', ['nas.*']);
         }
-        if ($isAdmin || $isTeknisi || $isSales || $isCs) {
+        if ($isAdmin || $isTeknisi || $isSales || $isCs || $isManajemen) {
             $management[] = self::link('Tiket', 'tickets.index', 'ticket', ['tickets.index', 'tickets.create', 'tickets.show', 'tickets.edit']);
         }
         if ($isAdmin || $isCs) {
@@ -95,7 +98,7 @@ class SidebarMenu
         if ($isCs) {
             $management[] = self::link('Peta Pelanggan', 'customers.map', 'map');
         }
-        if ($isAdmin) {
+        if ($isAdmin || $u->isSupervisor() || $isManajemen) {
             $management[] = self::link('Rekap Tiket', 'tickets.recap', 'chart-bar', ['tickets.recap*']);
         }
         $sections[] = ['label' => 'Manajemen', 'items' => $management];
@@ -105,12 +108,12 @@ class SidebarMenu
         if ($isCs) {
             $billing[] = self::link('Invoice', 'invoices.index', 'document', ['invoices.*']);
         }
-        if ($isAdmin || $isKasir) {
+        if ($isAdmin || $isKasir || $isFinance || $isManajemen) {
             $billing[] = self::link('Invoice', 'invoices.index', 'document', ['invoices.*']);
             $billing[] = self::link('Piutang', 'receivables.index', 'receipt', ['receivables.*']);
             $billing[] = self::link('Desain Invoice', 'invoice-templates.index', 'template', ['invoice-templates.*']);
         }
-        if ($isAdmin || $isTeknisi || $isCs) {
+        if ($isAdmin || $isTeknisi || $isCs || $isManajemen) {
             $billing[] = self::link('Pengguna Online', 'online-users.index', 'signal', ['online-users.*']);
             $billing[] = self::link('Log Autentikasi', 'auth-logs.index', 'shield-check', ['auth-logs.*']);
         }
@@ -121,12 +124,12 @@ class SidebarMenu
 
         // ---- Finance & Accounting
         $finance = [];
-        if ($isAdmin || $isKasir) {
+        if ($isAdmin || $isKasir || $isFinance || $isManajemen) {
             $finance[] = self::link('Kas & Bank', 'bank-accounts.index', 'credit-card', ['bank-accounts.*', 'bank-transactions.*']);
             $finance[] = self::link('Rekening Koran', 'bank-statement.index', 'receipt', ['bank-statement.*']);
         }
-        // Route accounting.* hanya untuk administrator & admin.
-        if ($isAdmin) {
+        // Route accounting.* untuk administrator, admin & finance; manajemen hanya laporan (disaring RouteAccess).
+        if ($isAdmin || $isFinance || $isManajemen) {
             $finance[] = self::link('Mutasi Bank', 'bank-mutations.index', 'inbox', ['bank-mutations.*']);
             $finance[] = self::link('Payment Gateway', 'gateways.index', 'credit-card', ['gateways.*']);
             $finance[] = self::link('Rekonsiliasi Bank', 'bank-reconciliation.index', 'check-circle', ['bank-reconciliation.*']);
@@ -145,7 +148,7 @@ class SidebarMenu
         $sections[] = ['label' => 'Keuangan & Akuntansi', 'items' => $finance];
 
         // ---- Inventory & Assets
-        $sections[] = ['label' => 'Inventaris & Aset', 'items' => self::when($isAdmin || $isTeknisi, [
+        $sections[] = ['label' => 'Inventaris & Aset', 'items' => self::when($isAdmin || $isTeknisi || $isFinance || $isManajemen, [
             self::group('Gudang', 'archive', [
                 self::link('Stok Barang', 'inventory.index', null, ['inventory.index', 'inventory.show', 'inventory.create', 'inventory.edit']),
                 self::link('Pemasok', 'suppliers.index', null, ['suppliers.*']),

@@ -170,6 +170,7 @@ class Ticket extends Model
                     \App\Models\User::ROLE_ADMINISTRATOR,
                     \App\Models\User::ROLE_ADMIN,
                     \App\Models\User::ROLE_TEKNISI,
+                    \App\Models\User::ROLE_SUPERVISOR,
                 ])->where('is_active', true)->get();
                 \Illuminate\Support\Facades\Notification::send($staff, new \App\Notifications\TicketCreatedNotification($ticket));
             } catch (\Throwable $e) {

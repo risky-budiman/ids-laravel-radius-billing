@@ -51,6 +51,17 @@ class User extends Authenticatable
     const ROLE_CS = 'cs';
     /** HR / Personalia: data karyawan, absensi, persetujuan cuti/izin/lembur dan penyusunan gaji. */
     const ROLE_HR = 'hr';
+    /** Finance / Akuntan: akuntansi, kas & bank, rekonsiliasi, tutup buku, piutang; tanpa ubah pelanggan & tanpa terima pembayaran. */
+    const ROLE_FINANCE = 'finance';
+    /** Manajemen / direksi: hanya melihat dashboard, KPI & laporan (tidak bisa mengubah apa pun). */
+    const ROLE_MANAJEMEN = 'manajemen';
+    /** Supervisor Teknisi / NOC: semua hak teknisi + rekap & pembagian tiket. */
+    const ROLE_SUPERVISOR = 'supervisor';
+
+    /** Role yang mewarisi seluruh hak role lain (selain hak tambahannya sendiri di RouteAccess::GRANTS). */
+    const ROLE_INHERITS = [
+        self::ROLE_SUPERVISOR => [self::ROLE_TEKNISI],
+    ];
 
     /** Role akun staf yang bisa dibuat/diubah (web & API) beserta labelnya. */
     const STAFF_ROLES = [
@@ -61,8 +72,19 @@ class User extends Authenticatable
         self::ROLE_SALES => 'Sales',
         self::ROLE_CS => 'Customer Service (CS)',
         self::ROLE_HR => 'HR / Personalia',
+        self::ROLE_FINANCE => 'Finance / Akuntan',
+        self::ROLE_SUPERVISOR => 'Supervisor Teknisi / NOC',
+        self::ROLE_MANAJEMEN => 'Manajemen (lihat saja)',
         self::ROLE_MITRA => 'Partner / Mitra',
     ];
+
+    /** Staf internal yang boleh ditandai "juga sales" (bukan sales sendiri, mitra, atau manajemen lihat-saja). */
+    const ALSO_SALES_ROLES = [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_CS, self::ROLE_HR,
+        self::ROLE_FINANCE, self::ROLE_SUPERVISOR];
+
+    /** Karyawan internal yang absen & digaji. */
+    const EMPLOYEE_ROLES = [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_SALES, self::ROLE_CS,
+        self::ROLE_HR, self::ROLE_FINANCE, self::ROLE_SUPERVISOR, self::ROLE_MANAJEMEN];
 
     /** Apakah akun ini administrator aktif terakhir (tidak boleh diturunkan/dinonaktifkan/dihapus). */
     public function isLastActiveAdministrator(): bool
@@ -80,14 +102,25 @@ class User extends Authenticatable
             if (in_array(self::ROLE_SALES, $roles) && $this->hasSalesFlag()) {
                 return true;
             }
-            return in_array($this->role, $roles);
+            return (bool) array_intersect($this->effectiveRoles(), $roles);
         }
 
         if ($roles === self::ROLE_SALES && $this->hasSalesFlag()) {
             return true;
         }
 
-        return $this->role === $roles;
+        return in_array($roles, $this->effectiveRoles(), true);
+    }
+
+    /** Role sendiri beserta role yang diwarisinya (mis. supervisor → teknisi). */
+    public function effectiveRoles(): array
+    {
+        return self::effectiveRolesOf((string) $this->role);
+    }
+
+    public static function effectiveRolesOf(string $role): array
+    {
+        return array_values(array_unique([$role, ...(self::ROLE_INHERITS[$role] ?? [])]));
     }
 
     /**
@@ -95,7 +128,14 @@ class User extends Authenticatable
      */
     public function isAdministrator(): bool { return $this->role === self::ROLE_ADMINISTRATOR; }
     public function isAdmin(): bool { return in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN]); }
-    public function isTeknisi(): bool { return $this->role === self::ROLE_TEKNISI; }
+    /** Teknisi, termasuk Supervisor Teknisi (mewarisi semua hak teknisi). */
+    public function isTeknisi(): bool { return in_array($this->role, [self::ROLE_TEKNISI, self::ROLE_SUPERVISOR], true); }
+    public function isSupervisor(): bool { return $this->role === self::ROLE_SUPERVISOR; }
+    public function isFinance(): bool { return $this->role === self::ROLE_FINANCE; }
+    public function isManajemen(): bool { return $this->role === self::ROLE_MANAJEMEN; }
+
+    /** Boleh melihat angka keuangan di dashboard (pendapatan, laba, kas, piutang). */
+    public function canSeeFinance(): bool { return $this->isAdmin() || $this->isFinance() || $this->isManajemen(); }
     public function isKasir(): bool { return $this->role === self::ROLE_KASIR; }
     public function isSales(): bool { return $this->role === self::ROLE_SALES || $this->hasSalesFlag(); }
 
@@ -108,7 +148,7 @@ class User extends Authenticatable
     /** Penanda "juga sales" hanya berlaku untuk staf internal (bukan mitra/pelanggan). */
     public function hasSalesFlag(): bool
     {
-        return (bool) $this->is_sales && in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_CS, self::ROLE_HR], true);
+        return (bool) $this->is_sales && in_array($this->role, self::ALSO_SALES_ROLES, true);
     }
     public function isMitra(): bool { return $this->role === self::ROLE_MITRA; }
     public function isCustomer(): bool { return $this->role === self::ROLE_CUSTOMER; }
@@ -121,7 +161,7 @@ class User extends Authenticatable
     /** Karyawan internal yang absen & digaji (bukan mitra/pelanggan). */
     public function isEmployeeRole(): bool
     {
-        return in_array($this->role, [self::ROLE_ADMINISTRATOR, self::ROLE_ADMIN, self::ROLE_TEKNISI, self::ROLE_KASIR, self::ROLE_SALES, self::ROLE_CS, self::ROLE_HR], true);
+        return in_array($this->role, self::EMPLOYEE_ROLES, true);
     }
 
     public function employee()

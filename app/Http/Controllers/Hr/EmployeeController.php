@@ -17,7 +17,7 @@ class EmployeeController extends Controller
     {
         $q = trim((string) $request->get('q'));
         $users = User::with('employee.schedule')
-            ->whereIn('role', [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_SALES, User::ROLE_CS, User::ROLE_HR])
+            ->whereIn('role', User::EMPLOYEE_ROLES)
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")))
             ->orderByDesc('is_active')->orderBy('name')->paginate(30)->withQueryString();
 

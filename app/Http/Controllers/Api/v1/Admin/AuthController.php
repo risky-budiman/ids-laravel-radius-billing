@@ -38,6 +38,9 @@ class AuthController extends Controller
             User::ROLE_MITRA,
             User::ROLE_CS,
             User::ROLE_HR,
+            User::ROLE_FINANCE,
+            User::ROLE_SUPERVISOR,
+            User::ROLE_MANAJEMEN,
         ];
 
         if (!in_array($user->role, $allowedRoles)) {

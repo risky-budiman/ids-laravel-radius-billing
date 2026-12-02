@@ -89,11 +89,84 @@ class RouteAccess
         return self::overrides()[$role][$routeName] ?? null;
     }
 
-    /** Aturan bawaan untuk role (tanpa pengecualian). */
-    public static function defaultAllows(string $role, array $lists): bool
+    /**
+     * Rute staf umum yang dibuka untuk role baru yang tidak tercantum di middleware rute (dashboard, profil &
+     * 2FA milik sendiri, notifikasi, dokumentasi, catatan rilis, absensi/cuti/lembur/slip/pinjaman milik sendiri).
+     */
+    public const COMMON_STAFF = ['dashboard', 'changelog.index', 'docs.index', 'notifications.*', 'api.notifications*',
+        'profile.*', 'two-factor.*', 'my-attendance.*', 'my-leaves.*', 'my-overtime.*', 'my-payslips.*', 'my-loans.*',
+        'hr.files.*', 'packages.index', 'packages.show', 'api.search', 'api.customers.lookup'];
+
+    /**
+     * Hak bawaan role baru (keputusan pemilik 02/12), selain COMMON_STAFF. Pola nama rute (fnmatch). Pengaman: hak ini
+     * tidak pernah melebihi hak bawaan role admin, jadi rute khusus administrator (COA, pengaturan, staf, backup) tetap
+     * tertutup. Administrator tetap bisa menambah/mengurangi per rute di "Hak Akses per Role".
+     */
+    public const GRANTS = [
+        // Akuntansi, kas & bank, rekonsiliasi, gateway, tutup buku, pajak, piutang, KPI, aset & penyusutan, komisi
+        // sales; invoice hanya lihat & hapus buku (menerima pembayaran tetap kasir/admin)
+        User::ROLE_FINANCE => ['accounting.*', 'bank-accounts.*', 'bank-transactions.*', 'bank-statement.*', 'bank-mutations.*',
+            'bank-reconciliation.*', 'gateways.*', 'receivables.*', 'kpi.*', 'fixed-assets.*', 'sales-commissions.*',
+            'invoices.index', 'invoices.show', 'invoices.write-off*'],
+        // Supervisor Teknisi mewarisi teknisi (User::ROLE_INHERITS); tambahan: rekap kerja tim
+        User::ROLE_SUPERVISOR => ['tickets.recap*'],
+        // Manajemen: hanya halaman lihat (GET): KPI, laporan keuangan & piutang, rekap tiket, pelanggan
+        User::ROLE_MANAJEMEN => ['kpi.*', 'accounting.reports.*', 'accounting.journals.index', 'accounting.journals.show',
+            'accounting.coa.index', 'accounting.taxes.index', 'accounting.closing.index', 'receivables.*', 'tickets.recap*',
+            'bank-accounts.index', 'bank-accounts.show', 'bank-statement.*', 'invoices.index', 'invoices.show',
+            'sales-commissions.index', 'sales-commissions.show', 'fixed-assets.index', 'fixed-assets.show',
+            'customers.index', 'customers.show', 'customers.map', 'tickets.index', 'tickets.show', 'online-users.index'],
+    ];
+
+    /** Role yang hanya boleh membuka halaman lihat (GET/HEAD) di luar COMMON_STAFF. */
+    public const READ_ONLY_ROLES = [User::ROLE_MANAJEMEN];
+
+    /** Role baru yang mendapat COMMON_STAFF (role lama sudah tercantum di middleware rute-rute itu). */
+    private const NEEDS_COMMON = [User::ROLE_FINANCE, User::ROLE_MANAJEMEN];
+
+    private static function matches(string $routeName, array $patterns): bool
     {
-        foreach ($lists as $roles) {
-            if (! in_array($role, $roles, true)) {
+        foreach ($patterns as $p) {
+            if ($routeName === $p || fnmatch($p, $routeName)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Hanya menerima GET/HEAD (tidak mengubah data). */
+    private static function isReadOnlyRoute(string $routeName): bool
+    {
+        $route = RouteFacade::getRoutes()->getByName($routeName);
+
+        return $route && ! array_diff($route->methods(), ['GET', 'HEAD']);
+    }
+
+    /** Hak dari GRANTS / COMMON_STAFF untuk role & rute ini (tanpa pengecualian). */
+    public static function granted(string $role, ?string $routeName, array $lists): bool
+    {
+        if ($routeName === null) {
+            return false;
+        }
+        if (in_array($role, self::NEEDS_COMMON, true) && self::matches($routeName, self::COMMON_STAFF)) {
+            return true;
+        }
+        if (! self::matches($routeName, self::GRANTS[$role] ?? [])) {
+            return false;
+        }
+        if (in_array($role, self::READ_ONLY_ROLES, true) && ! self::isReadOnlyRoute($routeName)) {
+            return false;
+        }
+
+        return self::listsAllow([User::ROLE_ADMIN], $lists);   // tidak melebihi hak admin
+    }
+
+    /** Setiap middleware role pada rute memuat salah satu role ini. */
+    private static function listsAllow(array $roles, array $lists): bool
+    {
+        foreach ($lists as $list) {
+            if (! array_intersect($roles, $list)) {
                 return false;
             }
         }
@@ -101,12 +174,18 @@ class RouteAccess
         return true;
     }
 
+    /** Aturan bawaan untuk role (tanpa pengecualian): role sendiri & yang diwarisinya, ditambah GRANTS. */
+    public static function defaultAllows(string $role, array $lists, ?string $routeName = null): bool
+    {
+        return self::listsAllow(User::effectiveRolesOf($role), $lists) || self::granted($role, $routeName, $lists);
+    }
+
     /** Akses efektif sebuah role (bawaan + pengecualian). */
     public static function roleAllows(string $role, array $lists, ?string $routeName = null): bool
     {
         $o = $routeName ? self::overrideFor($role, $routeName) : null;
 
-        return $o ?? self::defaultAllows($role, $lists);
+        return $o ?? self::defaultAllows($role, $lists, $routeName);
     }
 
     /**
@@ -138,10 +217,16 @@ class RouteAccess
             return false;
         }
 
+        if (self::granted($role, $routeName, $lists)) {
+            return true;
+        }
+
         // Aturan bawaan (sama dengan RoleMiddleware/User::hasRole): setiap middleware role harus lolos —
-        // role sendiri, atau "juga sales" bila daftar memuat sales (kecuali akses sales ditolak administrator)
+        // role sendiri (atau yang diwarisinya), atau "juga sales" bila daftar memuat sales (kecuali akses sales
+        // ditolak administrator)
+        $mine = User::effectiveRolesOf($role);
         foreach ($lists as $roles) {
-            $ok = in_array($role, $roles, true) || ($flag && $sales !== false && in_array(User::ROLE_SALES, $roles, true));
+            $ok = array_intersect($mine, $roles) || ($flag && $sales !== false && in_array(User::ROLE_SALES, $roles, true));
             if (! $ok) {
                 return false;
             }
