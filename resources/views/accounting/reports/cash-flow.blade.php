@@ -7,9 +7,18 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <x-report-header title="Laporan Arus Kas" :subtitle="'Metode langsung · ' . $fmtDate($startDate) . ' – ' . $fmtDate($endDate)">
+        <x-report-header title="Laporan Arus Kas" :subtitle="'Metode langsung · ' . $accountLabel . ' · ' . $fmtDate($startDate) . ' – ' . $fmtDate($endDate)">
             <x-slot name="filters">
                 <form method="GET" class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label for="account" class="label !mb-1 text-xs">Rekening</label>
+                        <select id="account" name="account" class="input !h-9" onchange="this.form.submit()">
+                            <option value="all" @selected($account === 'all')>Semua rekening (gabungan)</option>
+                            @foreach($accountOptions as $opt)
+                                <option value="{{ $opt['value'] }}" @selected($account === $opt['value'])>{{ $opt['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div>
                         <label for="start_date" class="label !mb-1 text-xs">Dari</label>
                         <input id="start_date" type="date" name="start_date" value="{{ $startDate }}" class="input !h-9">
@@ -36,6 +45,15 @@
     </x-slot>
 
     <div class="max-w-4xl mx-auto">
+        @if($account !== 'all')
+            <p class="mb-3 text-sm text-surface-500 dark:text-surface-400 no-print">
+                Arus kas satu rekening dihitung dari jurnal akunnya; uang dari/ke rekening lain tampil sebagai transfer.
+                @if($sharedAccount) Akun ini dipakai lebih dari satu rekening, jadi angkanya gabungan rekening-rekening tersebut. @endif
+                @if(str_starts_with($account, 'b') && Route::has('bank-statement.index'))
+                    <a href="{{ route('bank-statement.index', ['account' => substr($account, 1)]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Buka Rekening Koran</a>
+                @endif
+            </p>
+        @endif
         <div class="report-doc">
             <table class="report-table">
                 <thead><tr><th>Keterangan</th><th class="amount">Jumlah (Rp)</th></tr></thead>
@@ -52,6 +70,13 @@
                     <tr class="report-section"><td colspan="2">Arus kas dari aktivitas pendanaan</td></tr>
                     <tr class="report-row"><td>Penerimaan modal / pinjaman</td><td class="amount">{{ $amt($financingIn) }}</td></tr>
                     <tr class="report-subtotal"><td>Kas neto dari aktivitas pendanaan</td><td class="amount {{ $cls($netFinancing) }}">{{ $amt($netFinancing) }}</td></tr>
+
+                    @if($account !== 'all')
+                        <tr class="report-section"><td colspan="2">Transfer antar rekening</td></tr>
+                        <tr class="report-row"><td>Masuk dari rekening kas/bank lain</td><td class="amount">{{ $amt($transferIn) }}</td></tr>
+                        <tr class="report-row"><td>Keluar ke rekening kas/bank lain</td><td class="amount">{{ $neg($transferOut) }}</td></tr>
+                        <tr class="report-subtotal"><td>Transfer neto</td><td class="amount {{ $cls($netTransfer) }}">{{ $amt($netTransfer) }}</td></tr>
+                    @endif
 
                     @if(abs($netOther) >= 0.005)
                         <tr class="report-section"><td colspan="2">Arus kas lainnya</td></tr>

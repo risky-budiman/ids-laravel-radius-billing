@@ -257,7 +257,9 @@ class AccountingController extends Controller
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
 
         // Perhitungan sama dengan laporan web (dulu versi API menjumlahkan kas penuh per akun lawan -> ganda)
-        $d = app(\App\Services\Reports\CashFlowService::class)->compute($startDate, $endDate);
+        $svc = app(\App\Services\Reports\CashFlowService::class);
+        [$account, $accountLabel, $onlyAccounts] = $svc->resolveAccount($request->input('account'));
+        $d = $svc->compute($startDate, $endDate, $onlyAccounts);
 
         return response()->json([
             'operating_in' => (float) $d['operatingIn'],
@@ -275,6 +277,13 @@ class AccountingController extends Controller
             'net_cash_flow' => (float) $d['netIncrease'],
             'opening_cash' => (float) $d['openingCash'],
             'closing_cash' => (float) $d['closingCash'],
+            // Pilihan rekening (seperti Rekening Koran); transfer_* hanya terisi bila satu rekening dipilih
+            'transfer_in' => (float) $d['transferIn'],
+            'transfer_out' => (float) $d['transferOut'],
+            'net_transfer' => (float) $d['netTransfer'],
+            'account' => $account,
+            'account_label' => $accountLabel,
+            'accounts' => $svc->accountOptions()->map(fn ($o) => ['value' => $o['value'], 'label' => $o['label']])->values(),
             'start_date' => $startDate,
             'end_date' => $endDate,
         ]);

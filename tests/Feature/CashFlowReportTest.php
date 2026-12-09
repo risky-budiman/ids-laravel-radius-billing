@@ -107,4 +107,57 @@ class CashFlowReportTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'kasir', 'is_active' => true]))
             ->post(route('accounting.reports.cash-flow.settings'), ['cashflow_investing_codes' => ''])->assertForbidden();
     }
+
+    public function test_cash_flow_for_one_account_shows_transfers_and_balance_sheet_groups_cash(): void
+    {
+        $cash = $this->account('1001', 'Kas & Bank', 'asset');
+        $kas = $this->account('1101', 'Kas Kantor', 'asset', $cash->id);
+        $bank = $this->account('1103', 'Bank Mandiri', 'asset', $cash->id);
+        $income = $this->account('4101', 'Pendapatan Langganan', 'income');
+        $expense = $this->account('5101', 'Beban Operasional', 'expense');
+        $mandiri = \App\Models\BankAccount::create(['bank_name' => 'Mandiri', 'account_name' => 'PT Uji', 'account_number' => '123',
+            'type' => 'bank', 'balance' => 0, 'is_active' => true]);
+        $mandiri->forceFill(['chart_of_account_id' => $bank->id])->saveQuietly();
+
+        $this->journal('2026-02-20', [[$bank, 1000000, 0], [$income, 0, 1000000]]);   // saldo awal bank
+        $this->journal('2026-03-03', [[$bank, 200000, 0], [$income, 0, 200000]]);
+        $this->journal('2026-03-04', [[$kas, 300000, 0], [$bank, 0, 300000]]);        // tarik tunai: bank -> kas
+        $this->journal('2026-03-06', [[$expense, 50000, 0], [$bank, 0, 50000]]);
+
+        $admin = User::factory()->create(['role' => 'administrator', 'is_active' => true]);
+        $period = ['start_date' => '2026-03-01', 'end_date' => '2026-03-31'];
+
+        // Gabungan: transfer tidak terlihat
+        $all = $this->actingAs($admin)->get(route('accounting.reports.cash-flow', $period))->assertOk();
+        $this->assertEquals(0, $all->viewData('netTransfer'));
+        $this->assertEquals(1150000, $all->viewData('closingCash'));
+        $all->assertSee('Mandiri · PT Uji · No. 123 (1103)');
+
+        // Satu rekening: tarik tunai = transfer keluar, saldo = saldo akun bank
+        $one = $this->actingAs($admin)->get(route('accounting.reports.cash-flow', $period + ['account' => 'b' . $mandiri->id]))->assertOk();
+        $this->assertEquals([200000, 50000, 300000], [$one->viewData('operatingIn'), $one->viewData('operatingOut'), $one->viewData('transferOut')]);
+        $this->assertEquals([1000000, 850000], [$one->viewData('openingCash'), $one->viewData('closingCash')]);
+        $this->assertEquals($one->viewData('closingCash'), $one->viewData('openingCash') + $one->viewData('netIncrease'));
+        $one->assertSee('Transfer antar rekening');
+
+        // Akun kas tanpa rekening tetap bisa dipilih
+        $kasOnly = $this->actingAs($admin)->get(route('accounting.reports.cash-flow', $period + ['account' => 'c' . $kas->id]))->assertOk();
+        $this->assertEquals([300000, 300000], [$kasOnly->viewData('transferIn'), $kasOnly->viewData('closingCash')]);
+
+        // Pilihan tak dikenal = gabungan
+        $this->assertSame('all', $this->actingAs($admin)->get(route('accounting.reports.cash-flow', $period + ['account' => 'b999']))->viewData('account'));
+
+        $this->actingAs($admin)->get(route('accounting.reports.cash-flow.export', $period + ['account' => 'b' . $mandiri->id]))
+            ->assertOk()->assertDownload('Arus-Kas-b' . $mandiri->id . '-2026-03-01_2026-03-31.xlsx');
+
+        $api = $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/accounting/cash-flow?' . http_build_query($period + ['account' => 'b' . $mandiri->id]))->assertOk();
+        $this->assertEquals([300000, 850000], [$api->json('transfer_out'), $api->json('closing_cash')]);
+        $this->assertContains('b' . $mandiri->id, collect($api->json('accounts'))->pluck('value'));
+
+        // Neraca: Kas & Bank dikelompokkan, total tetap seimbang
+        $bs = $this->actingAs($admin)->get(route('accounting.reports.balance-sheet', ['date' => '2026-03-31']))->assertOk();
+        $this->assertEquals(1150000, $bs->viewData('totalCash'));
+        $this->assertEquals(1150000, $bs->viewData('totalAssets'));
+        $bs->assertSee('Total Kas &amp; Bank', false)->assertSee('Rekening koran');
+    }
 }

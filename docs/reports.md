@@ -16,8 +16,11 @@ Pelanggan dihitung berlangganan sejak tanggal aktivasi sampai tanggal berhenti; 
 ## Laporan Keuangan
 
 - **Laba Rugi**: pendapatan (diakui saat invoice dibayar) dikurangi beban.
-- **Neraca**: Aset = Kewajiban + Ekuitas pada tanggal tertentu.
+- **Neraca**: Aset = Kewajiban + Ekuitas pada tanggal tertentu. Akun Kas & Bank dikelompokkan di bagian **Kas & Bank** dengan subtotal; di bawah tiap akun tampil nama rekeningnya beserta tautan **Rekening koran** (bila Anda boleh melihat rekening itu) dan **Arus kas** rekening tersebut (awal bulan s.d. tanggal neraca). Neraca sengaja tidak bisa difilter per rekening: tanpa kewajiban & modal seluruh perusahaan, aktiva tidak lagi sama dengan pasiva.
 - **Arus Kas** (metode langsung): dihitung dari jurnal akun Kas & Bank (1001 dan turunannya). Setiap penerimaan/pengeluaran diklasifikasikan menurut **akun lawannya**: pendapatan → operasional masuk, beban → operasional keluar, ekuitas/kewajiban → pendanaan. Klasifikasi per kode akun bisa diatur di **Pengaturan klasifikasi** pada laporan; yang tidak masuk mana pun tampil sebagai *lainnya* agar saldo tetap cocok. Penerimaan dari pelanggan termasuk aktivitas operasional.
+  - **Pilihan rekening** (mulai v1.26.0), seperti di Rekening Koran: *Semua rekening (gabungan)* atau satu rekening Kas & Bank (nama bank · nama rekening · nomor, dengan kode akunnya), serta akun kas yang belum punya rekening. Untuk satu rekening, uang dari/ke rekening kas/bank lain tampil sebagai **Transfer antar rekening** (masuk, keluar, neto), sehingga saldo awal/akhir sama dengan saldo akun rekening itu. Pada gabungan, transfer antar rekening tidak terlihat karena tidak mengubah total kas.
+  - Arus kas dihitung dari jurnal per **akun**. Bila satu akun dipakai beberapa rekening (mis. rekening yang masih terhubung ke akun induk 1001), angkanya gabungan rekening-rekening itu dan halaman memberi keterangan. Hubungkan tiap rekening ke akun rinciannya sendiri agar arus kas per rekening akurat.
+  - Ekspor Excel dan API aplikasi (`/api/v1/admin/accounting/cash-flow?account=...`, beserta daftar `accounts`) mengikuti pilihan rekening.
 - **Pusat Pajak PPN**: PPN keluaran (dari pelanggan) & masukan (pembelian) per periode, sebagai dasar SPT Masa PPN.
 - **Rekening Koran**: mutasi dan saldo per rekening Kas & Bank.
 - **Jurnal Umum / Buku Besar**: semua jurnal otomatis & manual, bisa difilter per akun.

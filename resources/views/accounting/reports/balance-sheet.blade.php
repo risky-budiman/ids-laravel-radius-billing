@@ -28,14 +28,45 @@
                 <table class="report-table">
                     <thead><tr><th>Aktiva</th><th class="amount">Saldo (Rp)</th></tr></thead>
                     <tbody>
-                        <tr class="report-section"><td colspan="2">Aset</td></tr>
+                        @if($cashAssets->isNotEmpty())
+                            <tr class="report-section"><td colspan="2">Kas &amp; Bank</td></tr>
+                            @php
+                                $monthStart = \Carbon\Carbon::parse($date)->startOfMonth()->toDateString();
+                                $canStatement = \App\Support\RouteAccess::allows(auth()->user(), 'bank-statement.index');
+                            @endphp
+                            @foreach($cashAssets as $account)
+                                @php $banks = $bankAccounts[$account->id] ?? collect(); @endphp
+                                <tr class="report-row">
+                                    <td>
+                                        <span class="report-code">{{ $account->code }}</span>{{ $account->name }}
+                                        @foreach($banks as $bank)
+                                            <span class="block text-xs text-surface-500 dark:text-surface-400 no-print">
+                                                {{ $bank->bank_name }} · {{ $bank->account_name }}{{ $bank->account_number ? ' · No. ' . $bank->account_number : '' }}
+                                                @if($canStatement && (auth()->user()->isAdministrator() || (int) $bank->user_id === (int) auth()->id()))
+                                                    · <a href="{{ route('bank-statement.index', ['account' => $bank->id]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Rekening koran</a>
+                                                @endif
+                                                · <a href="{{ route('accounting.reports.cash-flow', ['account' => 'b' . $bank->id, 'start_date' => $monthStart, 'end_date' => $date]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Arus kas</a>
+                                            </span>
+                                        @endforeach
+                                        @if($banks->isEmpty())
+                                            <span class="block text-xs no-print">
+                                                <a href="{{ route('accounting.reports.cash-flow', ['account' => 'c' . $account->id, 'start_date' => $monthStart, 'end_date' => $date]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Arus kas</a>
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="amount {{ $account->current_balance < 0 ? 'amount-neg' : '' }}">{{ $amt($account->current_balance) }}</td>
+                                </tr>
+                            @endforeach
+                            <tr class="report-subtotal"><td>Total Kas &amp; Bank</td><td class="amount">{{ $amt($totalCash) }}</td></tr>
+                        @endif
+                        <tr class="report-section"><td colspan="2">{{ $cashAssets->isNotEmpty() ? 'Aset lainnya' : 'Aset' }}</td></tr>
                         @forelse($assets as $account)
                             <tr class="report-row">
                                 <td><span class="report-code">{{ $account->code }}</span>{{ $account->name }}</td>
                                 <td class="amount {{ $account->current_balance < 0 ? 'amount-neg' : '' }}">{{ $amt($account->current_balance) }}</td>
                             </tr>
                         @empty
-                            <tr class="report-row"><td colspan="2" class="text-surface-400 italic">Tidak ada saldo aset</td></tr>
+                            <tr class="report-row"><td colspan="2" class="text-surface-400 italic">Tidak ada saldo aset lain</td></tr>
                         @endforelse
                     </tbody>
                     <tfoot>

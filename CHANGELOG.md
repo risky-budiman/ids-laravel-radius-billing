@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.26.0] - 2026-12-09
+
+### Fitur baru
+- **accounting:** Cash flow can be shown per bank account like the bank statement; balance sheet groups cash and bank accounts
+
 ## [v1.25.0] - 2026-12-09
 
 ### Fitur baru

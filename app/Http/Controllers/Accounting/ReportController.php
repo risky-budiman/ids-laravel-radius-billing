@@ -86,8 +86,19 @@ class ReportController extends Controller
         $totalLiabilities = $liabilities->sum('current_balance');
         $totalEquity = $equity->sum('current_balance') + $currentEarnings;
 
+        // Kas & Bank dikelompokkan, dengan nama rekening (seperti Rekening Koran) per akun. Neraca tetap
+        // untuk seluruh perusahaan: dibatasi ke satu rekening, aktiva tidak lagi sama dengan pasiva.
+        $cashIds = app(\App\Services\Reports\CashFlowService::class)->cashAccountIds();
+        $assets = $assets->sortBy('code');
+        $cashAssets = $assets->whereIn('id', $cashIds);
+        $assets = $assets->whereNotIn('id', $cashIds);
+        $bankAccounts = \App\Models\BankAccount::whereIn('chart_of_account_id', $cashAssets->pluck('id'))
+            ->orderBy('bank_name')->orderBy('account_name')->get()->groupBy('chart_of_account_id');
+        $totalCash = $cashAssets->sum('current_balance');
+
         return view('accounting.reports.balance-sheet', compact(
-            'assets', 'liabilities', 'equity', 'totalAssets', 'totalLiabilities', 'totalEquity', 'currentEarnings', 'date', 'isClosed'
+            'assets', 'cashAssets', 'bankAccounts', 'totalCash',
+            'liabilities', 'equity', 'totalAssets', 'totalLiabilities', 'totalEquity', 'currentEarnings', 'date', 'isClosed'
         ));
     }
 
@@ -203,13 +214,18 @@ class ReportController extends Controller
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
 
-        return view('accounting.reports.cash-flow', $this->computeCashFlow($startDate, $endDate) + compact('startDate', 'endDate'));
+        $svc = app(\App\Services\Reports\CashFlowService::class);
+        [$account, $accountLabel, $onlyAccounts, $sharedAccount] = $svc->resolveAccount($request->query('account'));
+
+        return view('accounting.reports.cash-flow', $this->computeCashFlow($startDate, $endDate, $onlyAccounts) + [
+            'accountOptions' => $svc->accountOptions(),
+        ] + compact('startDate', 'endDate', 'account', 'accountLabel', 'sharedAccount'));
     }
 
     /** Arus kas (lihat App\Services\Reports\CashFlowService). */
-    private function computeCashFlow(string $startDate, string $endDate): array
+    private function computeCashFlow(string $startDate, string $endDate, ?array $onlyAccounts = null): array
     {
-        return app(\App\Services\Reports\CashFlowService::class)->compute($startDate, $endDate);
+        return app(\App\Services\Reports\CashFlowService::class)->compute($startDate, $endDate, $onlyAccounts);
     }
 
     /** Kode akun per aktivitas arus kas (administrator, admin). */
@@ -316,7 +332,8 @@ class ReportController extends Controller
             : $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
         $endDate = $allTime ? Carbon::now()->toDateString() : $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
 
-        $d = $this->computeCashFlow($startDate, $endDate);
+        [$account, $accountLabel, $onlyAccounts] = app(\App\Services\Reports\CashFlowService::class)->resolveAccount($request->query('account'));
+        $d = $this->computeCashFlow($startDate, $endDate, $onlyAccounts);
         $period = Carbon::parse($startDate)->format('d/m/Y') . ' – ' . Carbon::parse($endDate)->format('d/m/Y');
 
         $rows = [
@@ -334,13 +351,22 @@ class ReportController extends Controller
         if (abs($d['netOther']) >= 0.005) {
             $rows[] = ['Arus kas lainnya (belum terklasifikasi)', $d['netOther']];
         }
+        if ($onlyAccounts !== null) {
+            $rows[] = ['Transfer antar rekening', null];
+            $rows[] = ['   Masuk dari rekening lain', $d['transferIn']];
+            $rows[] = ['   Keluar ke rekening lain', -$d['transferOut']];
+            $rows[] = ['Transfer neto', $d['netTransfer']];
+        }
         $rows[] = ['Kenaikan (penurunan) kas neto', $d['netIncrease']];
         $rows[] = ['Saldo kas awal periode', $d['openingCash']];
 
         $file = $allTime ? 'Arus-Kas-Semua-' . Carbon::now()->format('Ymd') . '.xlsx' : "Arus-Kas-{$startDate}_{$endDate}.xlsx";
+        if ($onlyAccounts !== null) {
+            $file = str_replace('Arus-Kas-', 'Arus-Kas-' . $account . '-', $file);
+        }
 
         return (new \App\Support\SpreadsheetExport((string) get_setting('company_name', config('app.name'))))
-            ->sheet('Arus Kas', ['Laporan Arus Kas (metode langsung)', 'Periode ' . $period], ['Keterangan', 'Jumlah (Rp)'], $rows,
+            ->sheet('Arus Kas', ['Laporan Arus Kas (metode langsung)', 'Periode ' . $period, 'Rekening: ' . $accountLabel], ['Keterangan', 'Jumlah (Rp)'], $rows,
                 [1 => 'money'], ['Saldo kas akhir periode', $d['closingCash']], [52, 20])
             ->download($file);
     }
