@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.23.3] - 2026-12-09
+
+### Perbaikan
+- **users:** Staff list actions fit on laptop screens; web update asks for a CSS build when views use new styles
+
 ## [v1.23.2] - 2026-12-09
 
 ### Perbaikan

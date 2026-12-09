@@ -208,9 +208,73 @@ class SystemUpdateController extends Controller
         $diff = $this->runCommand("git -c safe.directory=* diff --name-only HEAD origin/{$branch}") ?? '';
         $patterns = '#^(composer\.(json|lock)|package(-lock)?\.json|vite\.config\.js|tailwind\.config\.js|postcss\.config\.js|resources/(css|js)/)#';
 
-        $files = preg_split('/\R/', $diff) ?: [];
+        $files = array_values(array_filter(array_map('trim', preg_split('/\R/', $diff) ?: []), fn ($f) => $f !== ''));
+        $needs = array_values(array_filter($files, fn ($f) => preg_match($patterns, $f)));
 
-        return array_values(array_filter(array_map('trim', $files), fn ($f) => $f !== '' && preg_match($patterns, $f)));
+        // Tampilan Blade yang memakai kelas Tailwind baru juga butuh `npm run build`: tanpa itu kelasnya tidak
+        // ada di CSS server dan tampilan rusak (warna hilang, tata letak berantakan).
+        $views = array_values(array_filter($files, fn ($f) => str_starts_with($f, 'resources/views/') && str_ends_with($f, '.blade.php')));
+        if ($views) {
+            $added = $this->runCommand('git -c safe.directory=* diff -U0 HEAD origin/' . $branch . ' -- '
+                . implode(' ', array_map('escapeshellarg', $views))) ?? '';
+            if ($missing = self::classesMissingFromCss($added, $this->builtCss())) {
+                Log::info('Update memakai kelas CSS yang belum di-build.', ['classes' => array_slice($missing, 0, 20)]);
+                $needs[] = 'kelas CSS baru: ' . implode(' ', array_slice($missing, 0, 3));
+            }
+        }
+
+        return $needs;
+    }
+
+    /** Utilitas Tailwind yang diperiksa: [varian:]prefiks-nilai, mis. bg-teal-500, dark:text-cyan-300, mt-0.5, w-[12rem]. */
+    private const UTILITY = '/^!?((sm|md|lg|xl|2xl|dark|hover|focus|focus-visible|active|disabled|group-hover|peer-checked|first|last|odd|even|placeholder):)*-?'
+        . '(bg|text|border|ring|ring-offset|outline|divide|from|via|to|fill|stroke|shadow|accent|caret|decoration'
+        . '|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|w|h|size|min-w|max-w|min-h|max-h|gap|gap-x|gap-y|space-x|space-y'
+        . '|rounded|rounded-[trbl]|rounded-[tb][lr]|font|leading|tracking|opacity|z|top|left|right|bottom|inset|inset-[xy]'
+        . '|grid-cols|col-span|row-span|translate-[xy]|scale|rotate|line-clamp|aspect|basis|order|justify|items|self|place'
+        . '|overflow|overflow-[xy]|whitespace|animate|duration|ease|delay|cursor|object|backdrop-blur|blur)'
+        . '-(\[[^\]]+\]|[a-z0-9]+(\.[0-9]+)?(-[a-z0-9]+(\.[0-9]+)?)*)(\/[0-9]+)?$/i';
+
+    /** Isi CSS hasil build yang sedang dipakai (public/build), '' bila belum ada. */
+    protected function builtCss(): string
+    {
+        $manifest = json_decode((string) @file_get_contents(public_path('build/manifest.json')), true);
+        $file = $manifest['resources/css/app.css']['file'] ?? null;
+
+        return $file ? (string) @file_get_contents(public_path('build/' . $file)) : '';
+    }
+
+    /**
+     * Kelas di atribut class="..." pada baris yang ditambahkan (diff) yang belum ada di CSS hasil build.
+     * Hanya kelas berbentuk utilitas (mengandung "-" atau ":"), bagian Blade {{ }} dilewati.
+     */
+    public static function classesMissingFromCss(string $diff, string $css): array
+    {
+        if ($css === '') {
+            return [];
+        }
+        $missing = [];
+        foreach (preg_split('/\R/', $diff) ?: [] as $line) {
+            if (! str_starts_with($line, '+') || str_starts_with($line, '+++')) {
+                continue;
+            }
+            // class="..." dan nilai string di dalam ekspresi Blade/PHP (mis. 'bg-teal-500 text-white')
+            preg_match_all('/class="([^"]*)"|\'([a-z0-9 :\/.\[\]_-]*-[a-z0-9 :\/.\[\]_-]*)\'/i', $line, $m);
+            foreach (array_merge($m[1], $m[2]) as $chunk) {
+                $chunk = preg_replace('/\{\{.*?\}\}|\{!!.*?!!\}|@\w+(\(.*?\))?/', ' ', $chunk);
+                foreach (preg_split('/\s+/', trim((string) $chunk)) ?: [] as $cls) {
+                    if (! preg_match(self::UTILITY, $cls)) {
+                        continue; // bukan utilitas Tailwind (nama ikon, nama rute, teks biasa)
+                    }
+                    $selector = '.' . addcslashes(ltrim($cls, '!'), ':/.[]%');
+                    if (! str_contains($css, $selector)) {
+                        $missing[$cls] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($missing);
     }
 
     /**

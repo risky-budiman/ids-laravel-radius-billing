@@ -123,3 +123,8 @@ Versi berbentuk **MAYOR.MINOR.PATCH** (mis. `1.9.0`) dan naik otomatis di setiap
 | tag `#major` / `#minor` / `#patch` di judul commit | sesuai tag | — |
 
 Sebelum v1.5.186 semua commit hanya menaikkan PATCH. **Catatan Rilis** disusun otomatis dari riwayat commit (`CHANGELOG.md`) dan disinkronkan ke halaman saat dibuka; tidak perlu diisi manual.
+
+### Pembaruan dari web & CSS (mulai v1.23.3)
+
+Menu **Pembaruan Sistem** tidak menjalankan `npm run build`. Selain perubahan dependensi/aset, menu itu kini juga menolak update yang menambah **kelas Tailwind baru** di tampilan Blade yang belum ada di CSS server (`public/build`), dan menyebutkan beberapa kelasnya. Tanpa pemeriksaan ini, warna dan tata letak baru tidak muncul (contoh: titik warna role Finance di Kelola Staf). Jalankan `./update.sh` lewat SSH untuk update semacam itu.
+

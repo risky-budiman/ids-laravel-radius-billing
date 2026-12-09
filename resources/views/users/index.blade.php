@@ -131,7 +131,7 @@
             <div class="overflow-x-auto lg:overflow-visible">
                 <table class="table">
                     <thead>
-                        <tr><th>Staf</th><th>Peran</th><th>Status</th><th>Keamanan</th><th>Aktivitas</th><th class="text-right"><span class="sr-only">Aksi</span></th></tr>
+                        <tr><th>Staf</th><th>Peran</th><th>Status &amp; keamanan</th><th>Aktivitas</th><th class="text-right"><span class="sr-only">Aksi</span></th></tr>
                     </thead>
                     <tbody>
                         @forelse($users as $user)
@@ -166,8 +166,7 @@
                                 <td class="whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1.5 text-sm {{ $user->is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-surface-500' }}">
                                         <span class="h-2 w-2 rounded-full {{ $user->is_active ? 'bg-emerald-500' : 'bg-surface-400' }}"></span>{{ $user->is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                                </td>
-                                <td class="whitespace-nowrap">
+                                    <span class="mt-0.5 block">
                                     @if($user->hasTwoFactor())
                                         <span class="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400" title="Aktif sejak {{ $user->two_factor_confirmed_at->translatedFormat('d M Y') }}"><x-icon name="shield-check" class="h-4 w-4" /> 2FA aktif</span>
                                     @elseif(in_array($user->role, $tfaRequired, true))
@@ -175,6 +174,7 @@
                                     @else
                                         <span class="text-sm text-surface-400">Password saja</span>
                                     @endif
+                                    </span>
                                 </td>
                                 <td class="whitespace-nowrap">
                                     @if($online)
@@ -188,7 +188,7 @@
                                 </td>
                                 <td class="whitespace-nowrap text-right">
                                     <div class="inline-flex items-center gap-1" x-data="{ open: false }" @keydown.escape.window="open = false">
-                                        <a href="{{ route('users.edit', $user) }}" class="btn-ghost btn-sm"><x-icon name="pencil" class="h-4 w-4" /> Ubah</a>
+                                        <a href="{{ route('users.edit', $user) }}" class="btn-ghost btn-sm px-2" title="Ubah {{ $user->name }}"><x-icon name="pencil" class="h-4 w-4" /><span class="sr-only">Ubah {{ $user->name }}</span></a>
                                         <div class="relative">
                                             <button type="button" class="btn-ghost btn-sm px-2" @click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="Aksi lain untuk {{ $user->name }}">
                                                 <x-icon name="dots-vertical" class="h-4 w-4" /></button>
@@ -224,7 +224,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="py-14 text-center">
+                            <tr><td colspan="5" class="py-14 text-center">
                                 <x-icon name="users" class="mx-auto h-8 w-8 text-surface-300" />
                                 <p class="mt-2 text-sm font-medium text-surface-700 dark:text-surface-300">{{ $filtered ? 'Tidak ada staf yang cocok dengan filter.' : 'Belum ada staf.' }}</p>
                                 @if($filtered)<a href="{{ route('users.index') }}" class="mt-1 inline-block text-sm text-primary-600 hover:underline">Hapus filter</a>@endif
