@@ -78,6 +78,33 @@ class AdminApiAuthorizationTest extends TestCase
         $this->getJson('/api/v1/admin/admin/users')->assertOk();
     }
 
+    public function test_network_locations_endpoint_returns_sto_odc_odp(): void
+    {
+        // Dulu 500: memilih kolom yang tidak ada (sto.address, odc.code, odp.code).
+        $odc = \App\Models\Odc::create(['id' => 901, 'name' => 'ODC-UJI-01', 'location_description' => 'Tiang depan balai desa', 'total_ports' => 16]);
+        \App\Models\Odp::create(['id' => 902, 'name' => 'ODP-UJI-01', 'odc_id' => $odc->id, 'total_ports' => 8]);
+        Sanctum::actingAs($this->staff('administrator'));
+
+        $this->getJson('/api/v1/admin/admin/locations')->assertOk()
+            ->assertJsonPath('stats.total_odcs', 1)
+            ->assertJsonPath('stats.total_odps', 1)
+            ->assertJsonPath('odcs.0.code', 'ODC-UJI-01')
+            ->assertJsonPath('odcs.0.address', 'Tiang depan balai desa')
+            ->assertJsonPath('odps.0.total_ports', 8);
+    }
+
+    public function test_login_reports_effective_sales_flag(): void
+    {
+        $kasir = User::factory()->create(['role' => 'kasir', 'is_active' => true, 'is_sales' => true, 'password' => 'rahasia-123']);
+        $mitra = User::factory()->create(['role' => 'mitra', 'is_active' => true, 'is_sales' => true, 'password' => 'rahasia-123']);
+
+        $this->postJson('/api/v1/admin/login', ['email' => $kasir->email, 'password' => 'rahasia-123'])
+            ->assertOk()->assertJsonPath('user.is_sales', true);
+        // Penanda juga-sales tidak berlaku untuk mitra (sama dengan hasRole di server)
+        $this->postJson('/api/v1/admin/login', ['email' => $mitra->email, 'password' => 'rahasia-123'])
+            ->assertOk()->assertJsonPath('user.is_sales', false);
+    }
+
     public function test_inactive_staff_is_rejected(): void
     {
         Sanctum::actingAs($this->staff('administrator', active: false));

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.22.2] - 2026-12-09
+
+### Perbaikan
+- **api:** Staff app network locations no longer crash; login reports effective sales flag
+
 ## [v1.22.1] - 2026-12-09
 
 ### Peningkatan

@@ -140,9 +140,17 @@ class SystemAdminController extends Controller
      */
     public function networkLocations()
     {
-        $stos = Sto::select('id', 'name', 'code', 'address')->get();
-        $odcs = Odc::select('id', 'name', 'code', 'total_ports')->get();
-        $odps = Odp::select('id', 'name', 'code', 'total_ports')->get();
+        // Dulu memilih kolom yang tidak ada (sto.address, odc.code, odp.code) → 500. ODC/ODP tidak punya kode:
+        // `code` diisi nama agar aplikasi lama (code wajib) tetap bisa membaca.
+        $stos = Sto::orderBy('name')->get(['id', 'name', 'code', 'latitude', 'longitude'])
+            ->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'code' => (string) $s->code, 'address' => null,
+                'latitude' => $s->latitude, 'longitude' => $s->longitude]);
+        $odcs = Odc::orderBy('name')->get(['id', 'name', 'location_description', 'total_ports', 'latitude', 'longitude'])
+            ->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'code' => (string) $o->name, 'address' => $o->location_description,
+                'total_ports' => $o->total_ports, 'latitude' => $o->latitude, 'longitude' => $o->longitude]);
+        $odps = Odp::orderBy('name')->get(['id', 'name', 'odc_id', 'total_ports', 'latitude', 'longitude'])
+            ->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'code' => (string) $o->name, 'odc_id' => $o->odc_id,
+                'total_ports' => $o->total_ports, 'latitude' => $o->latitude, 'longitude' => $o->longitude]);
 
         return response()->json([
             'stats' => [

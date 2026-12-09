@@ -79,7 +79,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
-                'is_sales' => (bool) $user->is_sales,
+                'is_sales' => $user->hasSalesFlag(),   // efektif: penanda juga-sales hanya berlaku untuk role tertentu
                 'is_active' => (bool) $user->is_active,
                 'avatar_url' => $user->avatar_url,
             ]
@@ -111,7 +111,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
-                'is_sales' => (bool) $user->is_sales,
+                'is_sales' => $user->hasSalesFlag(),   // efektif: penanda juga-sales hanya berlaku untuk role tertentu
                 'is_active' => (bool) $user->is_active,
                 'avatar_url' => $user->avatar_url,
                 'profile_photo' => $user->profile_photo,

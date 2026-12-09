@@ -148,7 +148,23 @@ Selain password, masuk memerlukan **kode 6 digit** dari aplikasi authenticator d
 - **Wajib untuk role** — centang role yang wajib 2FA (bawaan: tidak ada). Staf role itu yang belum mengaktifkan hanya bisa membuka **Profil** sampai mengaktifkannya, dan tidak bisa menonaktifkannya sendiri.
 - Lencana **2FA** / **2FA belum** di daftar staf; tombol **2FA** mereset verifikasi staf yang kehilangan HP & kode cadangan (staf itu lalu mengaktifkan ulang).
 
-**Aplikasi mobile staf:** login API (`POST /api/v1/admin/login`) untuk akun ber-2FA menjawab **202** `{"two_factor_required": true}` bila belum mengirim kode; kirim ulang dengan field `code` (kode 6 digit atau kode cadangan). Kode salah → 422. Akun tanpa 2FA tidak berubah. Perbarui aplikasi mobile sebelum mewajibkan 2FA untuk role yang memakai aplikasi.
+**Aplikasi mobile staf:** login API (`POST /api/v1/admin/login`) untuk akun ber-2FA menjawab **202** `{"two_factor_required": true}` bila belum mengirim kode; kirim ulang dengan field `code` (kode 6 digit atau kode cadangan). Kode salah → 422. Akun tanpa 2FA tidak berubah. Perbarui aplikasi mobile sebelum mewajibkan 2FA untuk role yang memakai aplikasi. **Aplikasi Admin-Portal versi 09/12/2026** sudah mendukungnya: setelah email & password, aplikasi meminta *Kode 6 digit / kode cadangan* (tombol *Ganti akun / batal* untuk kembali).
+
+**Menu aplikasi Admin-Portal per role** (disamakan dengan batasan API; versi 09/12/2026):
+
+| Menu | Role |
+| --- | --- |
+| Dashboard | semua staf |
+| Absensi & Cuti | semua staf kecuali mitra |
+| Pelanggan, Tiket | administrator, admin, teknisi, supervisor, sales, CS (+ staf bertanda *juga sales*) |
+| Tagihan & Kasir | administrator, admin, kasir |
+| NOC & OLT, Online Users, Gudang | administrator, admin, teknisi, supervisor |
+| GenieACS | administrator, teknisi, supervisor |
+| Keuangan (Kas/Bank) | administrator, admin, kasir, finance |
+| Paket, Akuntansi | administrator, admin |
+| Pengaturan & Staff | administrator |
+
+Tambah staf dari aplikasi kini menampilkan semua role yang dikenal sistem (dulu pilihan *customer_service* selalu ditolak).
 
 Secret disimpan terenkripsi (APP_KEY — jangan diganti), kode cadangan hanya sebagai hash; keduanya tidak pernah tertulis di Log Aktivitas.
 
