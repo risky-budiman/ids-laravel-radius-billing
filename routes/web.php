@@ -441,7 +441,9 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     Route::middleware('role:administrator')->group(function () {
         Route::post('nas/check-status', [\App\Http\Controllers\NasController::class, 'checkStatus'])->middleware('throttle:10,1')->name('nas.check-status');
         Route::resource('nas', \App\Http\Controllers\NasController::class);
-        Route::resource('users', \App\Http\Controllers\UserController::class);
+        Route::resource('users', \App\Http\Controllers\UserController::class)->except('show');
+        // Tidak ada halaman detail staf: alamat lama /users/{id} diarahkan ke halaman Ubah (dulu error 500)
+        Route::get('users/{user}', fn (\App\Models\User $user) => redirect()->route('users.edit', $user))->whereNumber('user')->name('users.show');
         Route::get('access-matrix', \App\Http\Controllers\AccessMatrixController::class)->name('access.matrix');
         Route::post('access-matrix', [\App\Http\Controllers\AccessMatrixController::class, 'update'])->name('access.matrix.update');
         Route::post('access-matrix/reset', [\App\Http\Controllers\AccessMatrixController::class, 'reset'])->name('access.matrix.reset');

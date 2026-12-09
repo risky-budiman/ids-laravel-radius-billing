@@ -12,9 +12,13 @@
         'sales' => ['Penjualan: mendaftarkan pelanggan & memantau komisi referal.', 'bg-sky-500'],
         'cs' => ['Layanan pelanggan: tiket, kontak & status; ganti paket lewat pengajuan.', 'bg-violet-500'],
         'hr' => ['HR / personalia: data karyawan, rekap absensi, persetujuan cuti/izin/lembur & penyusunan gaji.', 'bg-pink-500'],
+        'finance' => ['Keuangan & akuntansi: kas & bank, rekonsiliasi, jurnal, tutup buku, pajak, piutang, KPI & komisi; tagihan hanya lihat.', 'bg-teal-500'],
+        'supervisor' => ['Semua akses Teknisi, ditambah rekap kerja tim teknisi.', 'bg-orange-500'],
+        'manajemen' => ['Hanya lihat: KPI, laporan keuangan, piutang, rekap tiket, pelanggan & tagihan. Tidak bisa mengubah data.', 'bg-cyan-600'],
         'mitra' => ['Pihak luar (reseller): hanya pelanggan miliknya & komisi mitra.', 'bg-slate-500'],
     ];
-    $internal = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_TEKNISI, User::ROLE_KASIR, User::ROLE_CS, User::ROLE_HR];
+    // Role yang boleh ditandai "juga sales" (sama dengan server: User::ALSO_SALES_ROLES)
+    $internal = User::ALSO_SALES_ROLES;
     $salesOn = (bool) old('is_sales', $user?->is_sales ?? false);
     $section = 'rounded-xl border border-surface-200 bg-white dark:border-surface-800 dark:bg-surface-900';
 @endphp

@@ -104,7 +104,7 @@ Mitra tidak bisa membuka halaman mitra lain, daftar pelanggan, tagihan maupun me
 
 ## Membuat & Mengubah Akun Staf
 
-**Kelola Staf** (administrator) menampilkan ringkasan (total staf, online sekarang, berapa yang sudah 2FA, role yang wajib 2FA), **kebijakan keamanan login**, dan daftar staf dengan filter per role, status (aktif / nonaktif / tanpa 2FA) dan pencarian nama/email. Per staf: peran, status, keamanan login, **aktivitas** (online sekarang atau kapan terakhir aktif, dan kapan terakhir masuk dari log login). Aksi: **Ubah**, dan menu ⋮ — nonaktifkan/aktifkan, keluarkan dari semua perangkat, reset verifikasi 2 langkah, hapus akun. Akun portal pelanggan tidak ikut terdaftar.
+**Kelola Staf** (administrator) menampilkan ringkasan (total staf, online sekarang, berapa yang sudah 2FA, role yang wajib 2FA), **kebijakan keamanan login**, dan daftar staf dengan filter per role, status (aktif / nonaktif / tanpa 2FA) dan pencarian nama/email. Per staf: peran, status, keamanan login, **aktivitas** (online sekarang atau kapan terakhir aktif, dan kapan terakhir masuk dari log login). Aksi: **Ubah**, dan menu ⋮ — nonaktifkan/aktifkan, keluarkan dari semua perangkat, reset verifikasi 2 langkah, hapus akun. Akun portal pelanggan tidak ikut terdaftar. Tidak ada halaman detail staf: alamat `/admin/users/{id}` diarahkan ke halaman **Ubah**. Form tambah/ubah menampilkan keterangan setiap role, termasuk Finance, Supervisor dan Manajemen; pilihan *juga sales* tersedia untuk Administrator, Admin, Teknisi, Kasir, CS, HR, Finance dan Supervisor.
 
 Buka **Kelola Staf > Tambah staf**:
 - Gunakan email aktif; password minimal **8 karakter** (berlaku juga untuk API aplikasi staf).
@@ -145,7 +145,7 @@ Selain password, masuk memerlukan **kode 6 digit** dari aplikasi authenticator d
 - Tercatat di Log Aktivitas: perangkat ditandai tepercaya, dan pencabutan.
 
 **Administrator (Kelola Staf):**
-- **Wajib untuk role** — centang role yang wajib 2FA (bawaan: tidak ada). Staf role itu yang belum mengaktifkan hanya bisa membuka **Profil** sampai mengaktifkannya, dan tidak bisa menonaktifkannya sendiri.
+- **Wajib untuk role** — centang role yang wajib 2FA (bawaan: tidak ada). Semua role staf internal bisa diwajibkan, termasuk Finance, Supervisor dan Manajemen. Staf role itu yang belum mengaktifkan hanya bisa membuka **Profil** sampai mengaktifkannya, dan tidak bisa menonaktifkannya sendiri.
 - Lencana **2FA** / **2FA belum** di daftar staf; tombol **2FA** mereset verifikasi staf yang kehilangan HP & kode cadangan (staf itu lalu mengaktifkan ulang).
 
 **Aplikasi mobile staf:** login API (`POST /api/v1/admin/login`) untuk akun ber-2FA menjawab **202** `{"two_factor_required": true}` bila belum mengirim kode; kirim ulang dengan field `code` (kode 6 digit atau kode cadangan). Kode salah → 422. Akun tanpa 2FA tidak berubah. Perbarui aplikasi mobile sebelum mewajibkan 2FA untuk role yang memakai aplikasi. **Aplikasi Admin-Portal versi 09/12/2026** sudah mendukungnya: setelah email & password, aplikasi meminta *Kode 6 digit / kode cadangan* (tombol *Ganti akun / batal* untuk kembali).

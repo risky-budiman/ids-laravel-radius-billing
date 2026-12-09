@@ -55,4 +55,25 @@ class StaffListTest extends TestCase
         $this->post(route('users.toggle-status', $siti))->assertSessionHas('success', 'Akun Siti Kasir dinonaktifkan; ia tidak bisa masuk lagi.');
         $this->post(route('users.reset-sessions', $siti))->assertSessionHas('success', 'Siti Kasir dikeluarkan dari semua perangkat.');
     }
+
+    public function test_new_roles_are_complete_on_the_staff_pages(): void
+    {
+        $root = User::factory()->create(['role' => 'administrator', 'is_active' => true]);
+        $fin = User::factory()->create(['role' => 'finance', 'is_active' => true, 'name' => 'Fina Keuangan']);
+
+        // Daftar: role baru tampil dengan label & bisa diwajibkan 2FA
+        $this->actingAs($root)->get(route('users.index'))->assertOk()
+            ->assertSee('Fina Keuangan')->assertSee('value="finance"', false)
+            ->assertSee('value="supervisor"', false)->assertSee('value="manajemen"', false);
+        $this->post(route('users.two-factor.required'), ['roles' => ['finance', 'manajemen']])->assertRedirect();
+        $this->assertSame(['finance', 'manajemen'], \App\Services\TwoFactorService::requiredRoles());
+
+        // Form: keterangan role baru ada, dan "juga sales" tersedia untuk finance/supervisor (sama dengan server)
+        $form = $this->get(route('users.create'))->assertOk()->assertSee('Keuangan &amp; akuntansi', false)
+            ->assertSee('Hanya lihat: KPI', false);
+        $form->assertSee('u0022finance', false)->assertSee('u0022supervisor', false); // kotak "juga sales" untuk finance & supervisor
+
+        // Tidak ada halaman detail: alamat /users/{id} diarahkan ke halaman Ubah (dulu error 500)
+        $this->get('/admin/users/' . $fin->id)->assertRedirect(route('users.edit', $fin));
+    }
 }

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.23.2] - 2026-12-09
+
+### Perbaikan
+- **users:** Staff pages cover the finance, supervisor and manajemen roles; staff detail link no longer errors
+
 ## [v1.23.1] - 2026-12-09
 
 ### Perbaikan

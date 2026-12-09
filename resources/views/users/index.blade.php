@@ -9,9 +9,12 @@
         'sales' => ['bg-sky-500', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'],
         'cs' => ['bg-violet-500', 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'],
         'hr' => ['bg-pink-500', 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300'],
+        'finance' => ['bg-teal-500', 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'],
+        'supervisor' => ['bg-orange-500', 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300'],
+        'manajemen' => ['bg-cyan-600', 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/15 dark:text-cyan-300'],
         'mitra' => ['bg-slate-500', 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300'],
     ];
-    $roleLabel = fn ($r) => ['cs' => 'CS', 'hr' => 'HR', 'mitra' => 'Mitra'][$r] ?? (User::STAFF_ROLES[$r] ?? $r);
+    $roleLabel = fn ($r) => ['cs' => 'CS', 'hr' => 'HR', 'finance' => 'Finance', 'supervisor' => 'Supervisor', 'manajemen' => 'Manajemen', 'mitra' => 'Mitra'][$r] ?? (User::STAFF_ROLES[$r] ?? $r);
     $initials = fn ($name) => mb_strtoupper(collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('')) ?: '?';
     $filtered = $role || $status || $q;
     $tfaPct = $stats['active'] ? (int) round($stats['two_factor'] / $stats['active'] * 100) : 0;
@@ -83,13 +86,13 @@
                         <label class="cursor-pointer">
                             <input type="checkbox" name="roles[]" value="{{ $r }}" class="peer sr-only" @checked(in_array($r, $tfaRequired, true))>
                             <span class="inline-flex items-center gap-2 rounded-full border border-surface-200 px-3.5 py-1.5 text-sm text-surface-700 transition-colors hover:border-surface-300 peer-checked:border-primary-500 peer-checked:bg-primary-50 peer-checked:text-primary-800 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 dark:border-surface-700 dark:text-surface-300 dark:peer-checked:bg-primary-500/15 dark:peer-checked:text-primary-200">
-                                <span class="h-2 w-2 rounded-full {{ $roleStyle[$r][0] }}"></span>{{ $roleLabel($r) }}
+                                <span class="h-2 w-2 rounded-full {{ $roleStyle[$r][0] ?? 'bg-surface-400' }}"></span>{{ $roleLabel($r) }}
                             </span>
                         </label>
                     @endforeach
                 </div>
                 <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="text-xs text-surface-500">Staf mengaktifkan sendiri di Profil. Login aplikasi mobile staf juga meminta kode — perbarui aplikasi mobile sebelum mewajibkan role yang memakainya.</p>
+                    <p class="text-xs text-surface-500">Staf mengaktifkan sendiri di Profil. Login aplikasi mobile staf juga meminta kode (aplikasi staf versi 09/12/2026 ke atas) — pastikan staf sudah memperbarui aplikasinya sebelum mewajibkan.</p>
                     <button class="btn-primary shrink-0">Simpan kebijakan</button>
                 </div>
             </form>

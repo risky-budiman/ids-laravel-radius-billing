@@ -7,6 +7,7 @@
     $roleLabels = [
         'administrator' => 'Administrator', 'admin' => 'Admin', 'teknisi' => 'Teknisi',
         'kasir' => 'Kasir', 'sales' => 'Sales', 'mitra' => 'Mitra', 'customer' => 'Pelanggan',
+        'cs' => 'CS', 'hr' => 'HR', 'finance' => 'Finance', 'supervisor' => 'Supervisor', 'manajemen' => 'Manajemen',
     ];
     $roleKey = $sidebarUser->role ?? 'customer';
     $roleLabel = $roleLabels[$roleKey] ?? ucfirst($roleKey);

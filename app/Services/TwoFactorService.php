@@ -19,7 +19,8 @@ class TwoFactorService
     public const RECOVERY_COUNT = 8;
     /** "Percayai perangkat ini": berapa hari kode 6 digit tidak diminta lagi di perangkat itu. */
     public const TRUST_DAYS = 30;
-    public const STAFF_ROLES = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_SALES, User::ROLE_CS, User::ROLE_HR];
+    public const STAFF_ROLES = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_SALES, User::ROLE_CS, User::ROLE_HR,
+        User::ROLE_FINANCE, User::ROLE_SUPERVISOR, User::ROLE_MANAJEMEN];
 
     public static function issuer(): string
     {
