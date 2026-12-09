@@ -84,4 +84,4 @@ PPN dikenakan per pelanggan (centang *Kenakan PPN* di data pelanggan) atau globa
 
 ## Portal Pelanggan
 
-Pelanggan melihat tagihan, membayar, membeli booster dan melapor gangguan di portal. Login portal memakai **kode OTP WhatsApp** (bila diaktifkan di Invoice & Portal): 6 digit, berlaku 5 menit, maksimal 5 kali salah, kirim ulang paling cepat 60 detik. Uji pengiriman OTP lewat gateway produksi sebelum mengaktifkannya.
+Pelanggan melihat tagihan, membayar, membeli booster dan melapor gangguan di portal. Login portal memakai **kode OTP WhatsApp** (bila diaktifkan di Invoice & Portal): 6 digit, berlaku 5 menit, maksimal 5 kali salah, kirim ulang paling cepat 60 detik. Uji pengiriman OTP lewat gateway produksi sebelum mengaktifkannya. Aplikasi pelanggan (Android) mendukung OTP mulai versi 09/12/2026: setelah ID Pelanggan + No. HP, aplikasi meminta kode dari WhatsApp (ada tombol *Kirim ulang kode* dan *Ubah ID / No. HP*). Pastikan pelanggan sudah memakai versi aplikasi ini sebelum OTP diaktifkan, karena versi lama tidak bisa login saat OTP aktif.

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.22.1] - 2026-12-09
+
+### Peningkatan
+- **portal:** Customer Android app now supports WhatsApp OTP login
+
 ## [v1.22.0] - 2026-12-09
 
 ### Fitur baru
