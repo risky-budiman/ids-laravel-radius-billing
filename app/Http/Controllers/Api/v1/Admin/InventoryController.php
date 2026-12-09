@@ -80,7 +80,7 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'sku' => 'nullable|string|unique:inventory_items,sku',
-            'category_id' => 'nullable|exists:inventory_categories,id',
+            'category_id' => 'required|exists:inventory_categories,id', // wajib, sama dengan web
             'unit' => 'required|string|max:20',
             'min_stock' => 'required|integer|min:0',
             'track_serial' => 'boolean',

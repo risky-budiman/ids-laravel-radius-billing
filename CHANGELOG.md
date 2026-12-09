@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.23.1] - 2026-12-09
+
+### Perbaikan
+- **api:** Staff app can reopen a closed period and gets a clear message when adding stock without a category
+
 ## [v1.23.0] - 2026-12-09
 
 ### Fitur baru

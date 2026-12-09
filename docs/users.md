@@ -169,6 +169,8 @@ Menu bawaan per role (tanpa pengecualian):
 
 Semua staf kecuali mitra juga punya **Dashboard** dan **Absensi & Cuti**. Staf bertanda *juga sales* mendapat menu Pelanggan & Tiket. Aplikasi versi lama (sebelum 09/12/2026) tetap berjalan, tetapi menunya belum mengikuti Hak Akses per Role; server tetap menolak aksi yang tidak diizinkan.
 
+Bila aksi di aplikasi ditolak server, aplikasi kini menampilkan alasan dari server (mis. "Kategori wajib diisi.", "Akun ini tidak punya akses ke fitur ini."), bukan sekadar "Gagal". Sama dengan web, menambah barang gudang dari aplikasi wajib memilih kategori, dan tiket aktivasi ditutup lewat Wizard Aktivasi (tombol Tutup Tiket disembunyikan).
+
 Tambah staf dari aplikasi kini menampilkan semua role yang dikenal sistem (dulu pilihan *customer_service* selalu ditolak).
 
 Secret disimpan terenkripsi (APP_KEY — jangan diganti), kode cadangan hanya sebagai hash; keduanya tidak pernah tertulis di Log Aktivitas.
