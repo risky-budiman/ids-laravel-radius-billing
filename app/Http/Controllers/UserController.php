@@ -113,33 +113,20 @@ class UserController extends Controller
             'is_sales' => 'nullable',
         ]);
 
-        // Role akun sendiri tidak bisa diubah; administrator aktif terakhir tidak bisa diturunkan
-        $role = $user->id === auth()->id() ? $user->role : $request->role;
-        if ($role !== User::ROLE_ADMINISTRATOR && $user->isLastActiveAdministrator()) {
-            return back()->withInput()->with('error', 'Ini administrator aktif terakhir; role-nya tidak bisa diubah.');
-        }
-
-        $data = [
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->update($user, [
             'name' => $request->name,
             'email' => $request->email,
-            'role' => $role,
+            'role' => $request->role,
+            'is_sales' => $request->has('is_sales'),
+            'password' => $request->password,
             'commission_rate' => $request->commission_rate,
-            'commission_type' => $request->commission_type ?: ($user->commission_type ?: 'percentage'),
+            'commission_type' => $request->commission_type,
             'bank_name' => $request->bank_name,
             'bank_account_number' => $request->bank_account_number,
             'bank_account_name' => $request->bank_account_name,
-            'is_sales' => $request->has('is_sales') && self::canBeAlsoSales($role),
-        ];
-
-        if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
-        }
-
-        $oldRole = $user->role;
-        $user->update($data);
-
-        if ($oldRole !== $role) {
-            \App\Models\ActivityLog::log('user_role_changed', "Role akun {$user->name} diubah dari {$oldRole} menjadi {$role}.", $user);
+        ], auth()->user());
+        if (! $ok) {
+            return back()->withInput()->with('error', $message);
         }
 
         return redirect()->route('users.index')->with('success', 'Akun staf berhasil diperbarui.');
@@ -148,59 +135,27 @@ class UserController extends Controller
     /** "Juga sales" hanya untuk staf internal; mitra (pihak luar) & sales (sudah sales) tidak. */
     private static function canBeAlsoSales(?string $role): bool
     {
-        return in_array($role, User::ALSO_SALES_ROLES, true);
+        return \App\Services\StaffAccountService::canBeAlsoSales($role);
     }
 
     public function toggleStatus(User $user)
     {
-        // Prevent deactivating own account
-        if ($user->id === auth()->id()) {
-            return back()->with('error', 'Anda tidak bisa menonaktifkan akun sendiri.');
-        }
-        if ($user->isLastActiveAdministrator()) {
-            return back()->with('error', 'Administrator aktif terakhir tidak bisa dinonaktifkan.');
-        }
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->toggleStatus($user, auth()->user());
 
-        $user->update(['is_active' => !$user->is_active]);
-
-        return back()->with('success', "Akun {$user->name} " . ($user->is_active ? 'diaktifkan.' : 'dinonaktifkan; ia tidak bisa masuk lagi.'));
+        return back()->with($ok ? 'success' : 'error', $message);
     }
 
     public function resetSessions(User $user)
     {
-        $user->sessions()->delete();
-        // Juga cabut "Ingat saya" & perangkat tepercaya 2FA, agar perangkat lama benar-benar harus login ulang
-        $user->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
-        if ($user->hasTwoFactor()) {
-            app(\App\Services\TwoFactorService::class)->revokeTrustedDevices($user, 'Reset sesi oleh ' . auth()->user()->name);
-        }
+        [, $message] = app(\App\Services\StaffAccountService::class)->resetSessions($user, auth()->user());
 
-        return back()->with('success', "{$user->name} dikeluarkan dari semua perangkat.");
+        return back()->with('success', $message);
     }
 
     public function destroy(User $user)
     {
-        // Prevent deleting own account
-        if ($user->id === auth()->id()) {
-            return back()->with('error', 'Anda tidak bisa menghapus akun sendiri.');
-        }
-        if ($user->isLastActiveAdministrator()) {
-            return back()->with('error', 'Administrator aktif terakhir tidak bisa dihapus.');
-        }
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->destroy($user, auth()->user());
 
-        // Akun yang punya riwayat (tiket, komisi, jurnal, log, pelanggan referal...) tidak dihapus permanen:
-        // dulu riwayat ikut terhapus/terputus. Nonaktifkan saja.
-        $history = \App\Support\UserHistory::references($user);
-        if ($history) {
-            $detail = implode(', ', array_map(fn ($t, $n) => "{$t}: {$n}", array_keys($history), $history));
-
-            return back()->with('error', "Akun {$user->name} punya riwayat ({$detail}). Nonaktifkan akun ini, jangan dihapus.");
-        }
-
-        $name = $user->name;
-        $user->delete();
-        \App\Models\ActivityLog::log('user_deleted', "Akun staf {$name} (tanpa riwayat) dihapus.");
-
-        return redirect()->route('users.index')->with('success', 'Akun dihapus.');
+        return $ok ? redirect()->route('users.index')->with('success', $message) : back()->with('error', $message);
     }
 }

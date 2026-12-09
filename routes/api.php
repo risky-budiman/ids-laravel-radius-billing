@@ -162,6 +162,26 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
         Route::get('/noc/signals', [AdminNocController::class, 'signals'])->middleware('admin.can:noc.signals');
         Route::post('/noc/olts/{id}/test-connection', [AdminNocController::class, 'testConnection'])->middleware('admin.can:olts.test-connection');
 
+        // Kelola OLT & ONU: aksi tulis memakai controller web yang sama (membalas JSON), hak akses = halaman web setara
+        $oltApi = \App\Http\Controllers\Api\v1\Admin\OltManageController::class;
+        $oltWeb = \App\Http\Controllers\OltController::class;
+        $nocWeb = \App\Http\Controllers\NocController::class;
+        Route::get('/olts', [$oltApi, 'index'])->middleware('admin.can:olts.index');
+        Route::post('/olts', [$oltWeb, 'store'])->middleware('admin.can:olts.store');
+        Route::get('/olts/{olt}', [$oltApi, 'show'])->whereNumber('olt')->middleware('admin.can:olts.show');
+        Route::put('/olts/{olt}', [$oltWeb, 'update'])->whereNumber('olt')->middleware('admin.can:olts.update');
+        Route::delete('/olts/{olt}', [$oltWeb, 'destroy'])->whereNumber('olt')->middleware('admin.can:olts.destroy');
+        Route::post('/olts/{olt}/sync-all-ports', [$oltWeb, 'syncAllPorts'])->whereNumber('olt')->middleware('admin.can:olts.sync-all-ports');
+        Route::get('/olts/{olt}/ports/{port}/onus', [$oltWeb, 'getPortData'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.get-port-data');
+        Route::get('/olts/{olt}/ports/{port}/pending', [$oltWeb, 'pendingOnus'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.pending');
+        Route::post('/olts/{olt}/ports/{port}/allow', [$oltWeb, 'allowOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.allow');
+        Route::post('/olts/{olt}/ports/{port}/reboot', [$oltWeb, 'rebootOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.reboot');
+        Route::post('/olts/{olt}/ports/{port}/delete', [$oltWeb, 'deleteOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.delete');
+        Route::get('/noc/linking', [$oltApi, 'linking'])->middleware('admin.can:noc.linking');
+        Route::post('/noc/link', [$nocWeb, 'link'])->middleware('admin.can:noc.link');
+        Route::post('/noc/link-suggested', [$nocWeb, 'linkSuggested'])->middleware('admin.can:noc.link-suggested');
+        Route::post('/noc/unlink/{customer}', [$nocWeb, 'unlink'])->whereNumber('customer')->middleware('admin.can:noc.unlink');
+
         // Gudang
         Route::get('/inventory', [AdminInventoryController::class, 'index'])->middleware('admin.can:inventory.index');
         Route::post('/inventory', [AdminInventoryController::class, 'store'])->middleware('admin.can:inventory.store');
@@ -211,6 +231,9 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
         Route::get('/admin/users', [$s, 'users'])->middleware('admin.can:users.index');
         Route::post('/admin/users', [$s, 'storeUser'])->middleware('admin.can:users.store');
         Route::post('/admin/users/{id}/toggle-status', [$s, 'toggleUserStatus'])->middleware('admin.can:users.toggle-status');
+        Route::put('/admin/users/{id}', [$s, 'updateUser'])->whereNumber('id')->middleware('admin.can:users.update');
+        Route::delete('/admin/users/{id}', [$s, 'destroyUser'])->whereNumber('id')->middleware('admin.can:users.destroy');
+        Route::post('/admin/users/{id}/reset-sessions', [$s, 'resetUserSessions'])->whereNumber('id')->middleware('admin.can:users.reset-sessions');
         Route::get('/admin/settings', [$s, 'settings'])->middleware('admin.can:settings.company');
         Route::post('/admin/settings', [$s, 'updateSettings'])->middleware('admin.can:settings.company.update');
         Route::get('/admin/locations', [$s, 'networkLocations'])->middleware('admin.can:users.index');

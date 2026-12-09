@@ -94,7 +94,10 @@ class OltController extends Controller
 
         \App\Models\ActivityLog::log('olt_created', "OLT '{$olt->name}' ({$olt->ip_address}) ditambahkan.", $olt);
 
-        return redirect()->route('olts.index')->with('success', 'OLT ditambahkan.');
+        // Aplikasi staf (API) memakai aksi yang sama dan menerima JSON
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'message' => 'OLT ditambahkan.', 'olt_id' => $olt->id], 201)
+            : redirect()->route('olts.index')->with('success', 'OLT ditambahkan.');
     }
 
     /**
@@ -217,7 +220,9 @@ class OltController extends Controller
 
         \App\Models\ActivityLog::log('olt_updated', "OLT '{$olt->name}' ({$olt->ip_address}) diperbarui.", $olt);
 
-        return redirect()->route('olts.index')->with('success', 'OLT berhasil diperbarui.');
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'message' => 'OLT berhasil diperbarui.'])
+            : redirect()->route('olts.index')->with('success', 'OLT berhasil diperbarui.');
     }
 
     /**
@@ -228,7 +233,9 @@ class OltController extends Controller
         // Tolak bila masih ada pelanggan yang terhubung (dulu tautan OLT pelanggan hilang diam-diam)
         $linked = $olt->customers()->count();
         if ($linked > 0) {
-            return back()->with('error', "OLT '{$olt->name}' masih dipakai {$linked} pelanggan. Pindahkan pelanggan ke OLT lain terlebih dahulu.");
+            $msg = "OLT '{$olt->name}' masih dipakai {$linked} pelanggan. Pindahkan pelanggan ke OLT lain terlebih dahulu.";
+
+            return request()->expectsJson() ? response()->json(['success' => false, 'message' => $msg], 422) : back()->with('error', $msg);
         }
 
         $name = $olt->name;
@@ -236,7 +243,9 @@ class OltController extends Controller
 
         \App\Models\ActivityLog::log('olt_deleted', "OLT '{$name}' dihapus.");
 
-        return redirect()->route('olts.index')->with('success', 'OLT berhasil dihapus.');
+        return request()->expectsJson()
+            ? response()->json(['success' => true, 'message' => 'OLT berhasil dihapus.'])
+            : redirect()->route('olts.index')->with('success', 'OLT berhasil dihapus.');
     }
 
     /**
@@ -459,7 +468,9 @@ class OltController extends Controller
                 ->delay(now()->addSeconds($index * 2));
         }
 
-        return back()->with('success', "Status " . count($ports) . " port sedang disinkronkan di latar belakang; tunggu beberapa menit.");
+        $msg = 'Status ' . count($ports) . ' port sedang disinkronkan di latar belakang; tunggu beberapa menit.';
+
+        return request()->expectsJson() ? response()->json(['success' => true, 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function getPortData(Request $request, Olt $olt, \App\Models\OltPonPort $port)
@@ -605,7 +616,7 @@ class OltController extends Controller
     }
 
     /** Aksi ONU yang tersedia untuk OLT ini. ZTE: reboot lewat SNMP. HSGQ: semua aksi lewat API web OLT. */
-    private function onuCapabilities(Olt $olt): array
+    public function onuCapabilities(Olt $olt): array
     {
         $isHsgq = $this->isHsgq($olt);
         $web = $isHsgq && filled($olt->web_username) && filled($olt->web_password);

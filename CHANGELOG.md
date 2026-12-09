@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.24.0] - 2026-12-09
+
+### Fitur baru
+- **api:** Staff app can edit staff accounts and manage OLTs and ONUs
+
 ## [v1.23.3] - 2026-12-09
 
 ### Perbaikan

@@ -19,21 +19,72 @@ class SystemAdminController extends Controller
      */
     public function users(Request $request)
     {
-        $users = User::latest()->get()->map(function ($u) {
-            return [
+        // Hanya akun staf (dulu akun portal pelanggan ikut terdaftar), urut seperti web: aktif dulu, lalu per role
+        $roles = array_keys(User::STAFF_ROLES);
+        $me = $request->user();
+        $users = User::whereIn('role', $roles)
+            ->orderByDesc('is_active')
+            ->orderByRaw('CASE role ' . collect($roles)->map(fn ($r, $i) => "WHEN '{$r}' THEN {$i}")->implode(' ') . ' ELSE 99 END')
+            ->orderBy('name')
+            ->get()->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
                 'role' => $u->role,
+                'role_label' => User::STAFF_ROLES[$u->role] ?? $u->role,
                 'phone' => $u->phone,
                 'is_active' => (bool) $u->is_active,
+                'is_sales' => (bool) $u->is_sales,
+                'can_be_sales' => \App\Services\StaffAccountService::canBeAlsoSales($u->role),
+                'two_factor' => $u->hasTwoFactor(),
+                'is_me' => $u->id === $me->id,
                 'created_at' => $u->created_at ? $u->created_at->format('Y-m-d') : null,
-            ];
-        });
+            ]);
 
         return response()->json([
             'users' => $users,
+            // Pilihan role untuk form tambah/ubah (kode => label), sama dengan web
+            'roles' => collect(User::STAFF_ROLES)->map(fn ($label, $code) => ['code' => $code, 'label' => $label,
+                'can_be_sales' => \App\Services\StaffAccountService::canBeAlsoSales($code)])->values(),
         ]);
+    }
+
+    private function staffOrFail($id): User
+    {
+        return User::whereIn('role', array_keys(User::STAFF_ROLES))->findOrFail($id);
+    }
+
+    /** Ubah akun staf (aturan sama dengan web: StaffAccountService). Sandi dikosongkan = tidak diganti. */
+    public function updateUser(Request $request, $id)
+    {
+        $user = $this->staffOrFail($id);
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'string', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users')->ignore($user->id)],
+            'password' => 'nullable|string|min:8',
+            'role' => ['required', \Illuminate\Validation\Rule::in(array_keys(User::STAFF_ROLES))],
+            'phone' => 'nullable|string|max:30',
+            'is_sales' => 'boolean',
+        ]);
+
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->update($user, $data, $request->user());
+
+        return response()->json(['message' => $message], $ok ? 200 : 422);
+    }
+
+    public function destroyUser(Request $request, $id)
+    {
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->destroy($this->staffOrFail($id), $request->user());
+
+        return response()->json(['message' => $message], $ok ? 200 : 422);
+    }
+
+    /** Keluarkan dari semua perangkat (web, aplikasi, perangkat tepercaya 2FA). */
+    public function resetUserSessions(Request $request, $id)
+    {
+        [, $message] = app(\App\Services\StaffAccountService::class)->resetSessions($this->staffOrFail($id), $request->user());
+
+        return response()->json(['message' => $message]);
     }
 
     /**
@@ -48,6 +99,7 @@ class SystemAdminController extends Controller
             'password' => 'required|string|min:8',
             'role' => ['required', \Illuminate\Validation\Rule::in(array_keys(User::STAFF_ROLES))],
             'phone' => 'nullable|string',
+            'is_sales' => 'boolean',
         ]);
 
         $user = User::create([
@@ -56,6 +108,7 @@ class SystemAdminController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
             'phone' => $validated['phone'] ?? null,
+            'is_sales' => ! empty($validated['is_sales']) && \App\Services\StaffAccountService::canBeAlsoSales($validated['role']),
             'is_active' => true,
         ]);
 
@@ -70,21 +123,10 @@ class SystemAdminController extends Controller
      */
     public function toggleUserStatus($id)
     {
-        $user = User::findOrFail($id);
-        if ($user->id === request()->user()->id) {
-            return response()->json(['message' => 'Anda tidak bisa menonaktifkan akun sendiri.'], 422);
-        }
-        if ($user->isLastActiveAdministrator()) {
-            return response()->json(['message' => 'Administrator aktif terakhir tidak bisa dinonaktifkan.'], 422);
-        }
-        $user->update(['is_active' => !$user->is_active]);
+        $user = $this->staffOrFail($id);
+        [$ok, $message] = app(\App\Services\StaffAccountService::class)->toggleStatus($user, request()->user());
 
-        $statusText = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
-
-        return response()->json([
-            'message' => "Akun {$user->name} berhasil {$statusText}.",
-            'is_active' => $user->is_active,
-        ]);
+        return response()->json(['message' => $message, 'is_active' => (bool) $user->fresh()->is_active], $ok ? 200 : 422);
     }
 
     /**

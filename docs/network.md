@@ -247,6 +247,18 @@ Daftar ONU per port PON HSGQ (MAC, nama, Rx power, jarak) dibaca lewat **SNMP**.
 - Deskripsi ONU (mis. nama pelanggan) tidak tersedia di SNMP HSGQ; yang tampil adalah *nama* ONU.
 - Model/firmware HSGQ lain mungkin memakai OID berbeda. Bila daftar kosong, laporkan model & firmware-nya.
 
+### Kelola OLT & ONU dari aplikasi staf (mulai v1.23.4)
+
+Di aplikasi Admin Portal, menu **NOC** punya tombol **Kelola OLT & ONU**:
+- **Daftar OLT** dengan status, jumlah port dan pelanggan; **Tambah OLT** (administrator), lalu per OLT: **Ubah**, **Hapus**, **Sinkron semua port**.
+- Form OLT sama dengan web: tipe, IP, SNMP v1/v2c/v3, akses web HSGQ, keterangan, aktif. Saat mengubah, community/password yang dikosongkan tetap memakai yang lama, dan kredensial tidak pernah dikirim ke aplikasi.
+- OLT yang masih dipakai pelanggan tidak bisa dihapus; aplikasi menampilkan alasannya.
+- **Port PON → daftar ONU** (sinyal, SN/MAC, pelanggan yang cocok), **Pindai ulang**, **Reboot** dan **Hapus ONU** dengan konfirmasi.
+- **ONU menunggu izin** dan **Izinkan** (OLT HSGQ dengan akses web).
+- **Penautan ONU**: tab Usulan / Belum / Tertaut, **Tautkan semua usulan**, pilih pelanggan untuk ONU yang belum tertaut, **Lepas** tautan.
+
+Aplikasi memanggil aksi yang sama dengan web (validasi, log aktivitas dan kemampuan per tipe OLT identik), dan tombol hanya tampil bila role punya hak akses web setaranya. Teknisi bisa melihat dan memakai aksi ONU, tetapi tambah/ubah/hapus OLT tetap khusus administrator. Pesan penolakan dari perangkat OLT ikut ditampilkan di aplikasi.
+
 ### Hak akses & kredensial OLT
 
 - **Tambah, ubah dan hapus OLT hanya administrator.** Teknisi tetap bisa melihat OLT, tes koneksi, sinkron port dan melihat ONU.

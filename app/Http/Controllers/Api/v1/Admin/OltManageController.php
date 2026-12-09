@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Api\v1\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\NocController as WebNocController;
+use App\Http\Controllers\OltController as WebOltController;
+use App\Models\Olt;
+use Illuminate\Http\Request;
+
+/**
+ * Kelola OLT dari aplikasi staf. Aksi tulis (tambah/ubah/hapus OLT, izinkan/reboot/hapus ONU, tautkan ONU)
+ * memakai controller web yang sama (membalas JSON), jadi aturan & log aktivitasnya identik dengan web.
+ * Controller ini hanya menyajikan data baca dalam bentuk yang mudah dipakai aplikasi.
+ */
+class OltManageController extends Controller
+{
+    public function index()
+    {
+        $olts = Olt::withCount(['ponPorts', 'customers'])->orderBy('name')->get();
+        $statuses = \App\Services\Network\NocSnapshot::cachedStatuses();
+
+        return response()->json([
+            'olts' => $olts->map(fn (Olt $o) => $this->oltRow($o, $statuses))->values(),
+            'olt_types' => self::types(),
+        ]);
+    }
+
+    /** Pilihan tipe OLT untuk form (sama dengan form web: Olt::TYPES). */
+    private static function types(): array
+    {
+        return collect(Olt::TYPES)->map(fn ($label, $code) => ['code' => $code, 'label' => $label])->values()->all();
+    }
+
+    /** Detail OLT untuk form ubah (tanpa kata sandi/community) + daftar port PON & kemampuan aksi ONU. */
+    public function show(Olt $olt, WebOltController $web)
+    {
+        $olt->loadCount(['ponPorts', 'customers']);
+        $ports = $olt->ponPorts()->orderBy('slot')->orderBy('pon_port')->get();
+
+        return response()->json([
+            'olt' => $this->oltRow($olt, \App\Services\Network\NocSnapshot::cachedStatuses()) + [
+                'snmp_port' => (int) $olt->snmp_port,
+                'snmp_version' => (int) $olt->snmp_version,
+                'snmp_v3_user' => $olt->snmp_v3_user,
+                'snmp_v3_level' => $olt->snmp_v3_level,
+                'snmp_v3_auth_protocol' => $olt->snmp_v3_auth_protocol,
+                'snmp_v3_priv_protocol' => $olt->snmp_v3_priv_protocol,
+                'web_username' => $olt->web_username,
+                'web_port' => $olt->web_port ? (int) $olt->web_port : null,
+                'web_https' => (bool) $olt->web_https,
+                'has_web_password' => filled($olt->web_password),
+                'description' => $olt->description,
+                'latitude' => $olt->latitude,
+                'longitude' => $olt->longitude,
+            ],
+            'ports' => $ports->map(fn ($p) => [
+                'id' => $p->id,
+                'slot' => (int) $p->slot,
+                'pon_port' => (int) $p->pon_port,
+                'label' => "PON {$p->slot}/{$p->pon_port}",
+                'status' => $p->status,
+            ])->values(),
+            'capabilities' => $web->onuCapabilities($olt),
+            'olt_types' => self::types(),
+        ]);
+    }
+
+    /** Penautan ONU ↔ pelanggan (sama dengan halaman NOC › Penautan ONU), dari hasil pindai port terakhir. */
+    public function linking(Request $request, WebNocController $noc)
+    {
+        $olt = Olt::with('ponPorts')->findOrFail($request->integer('olt'));
+        $data = $noc->linkingData($olt);
+
+        return response()->json([
+            'scanned' => $data['scanned'],
+            'rows' => collect($data['rows'])->map(fn ($r) => [
+                'index' => $r['index'],
+                'port_id' => $r['port_id'],
+                'name' => $r['name'],
+                'sn' => $r['sn'],
+                'description' => $r['description'],
+                'status' => $r['status'],
+                'signal' => is_numeric($r['signal']) ? (float) $r['signal'] : null,
+                'state' => $r['state'],
+                'reason' => $r['reason'],
+                'customer' => $r['customer'] ? [
+                    'id' => $r['customer']->id,
+                    'customer_code' => $r['customer']->customer_code,
+                    'name' => $r['customer']->name,
+                ] : null,
+            ])->values(),
+        ]);
+    }
+
+    private function oltRow(Olt $o, array $statuses): array
+    {
+        $type = (string) $o->olt_type;
+
+        return [
+            'id' => $o->id,
+            'name' => $o->name,
+            'ip_address' => $o->ip_address,
+            'olt_type' => $type,
+            'olt_type_label' => $o->typeLabel(),
+            'is_hsgq' => str_contains(strtoupper($type), 'HSGQ'),
+            'is_active' => (bool) $o->is_active,
+            'status' => $statuses[$o->id]['status'] ?? null,
+            'ports_count' => (int) ($o->pon_ports_count ?? 0),
+            'customers_count' => (int) ($o->customers_count ?? 0),
+        ];
+    }
+}

@@ -108,7 +108,7 @@ class NocController extends Controller
     }
 
     /** @return array{rows: list<array>, scanned: bool} */
-    private function linkingData(Olt $olt): array
+    public function linkingData(Olt $olt): array
     {
         $rows = [];
         $desc = [];
@@ -229,7 +229,9 @@ class NocController extends Controller
         }
         \App\Models\ActivityLog::log('onu_linked_bulk', "{$n} pelanggan ditautkan ke ONU di {$olt->name} (usulan otomatis).");
 
-        return back()->with('success', "{$n} pelanggan ditautkan. Klik Sinkron ONU untuk mengisi sinyal & status mereka.");
+        $msg = "{$n} pelanggan ditautkan. Klik Sinkron ONU untuk mengisi sinyal & status mereka.";
+
+        return $request->expectsJson() ? response()->json(['success' => true, 'message' => $msg, 'linked' => $n]) : back()->with('success', $msg);
     }
 
     /** Lepas tautan ONU dari pelanggan (MAC/SN & posisi dikosongkan). */
