@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.26.2] - 2026-12-09
+
+### Perbaikan
+- **reports:** Printed reports keep columns apart, start on page 1 and show totals once
+
 ## [v1.26.1] - 2026-12-09
 
 ### Perbaikan

@@ -183,8 +183,8 @@
                                             <span class="block text-[11px] text-surface-400">{{ $r['date']->format('H:i') }}</span>
                                         @endif
                                     </td>
-                                    @if($multi)<td class="pr-6 text-xs text-surface-500 dark:text-surface-400 max-w-[12rem]">{{ $r['account'] }}</td>@endif
-                                    <td class="min-w-[16rem] pr-6">
+                                    @if($multi)<td class="min-w-[9rem] text-xs text-surface-500 dark:text-surface-400">{{ $r['account'] }}</td>@endif
+                                    <td class="{{ $multi ? 'min-w-[12rem]' : 'min-w-[16rem]' }}">
                                         <div class="text-surface-800 dark:text-surface-200">{{ $r['description'] ?: '—' }}</div>
                                         @if($r['reference'] || $r['category'])
                                             <div class="text-[11px] text-surface-400 mt-0.5">

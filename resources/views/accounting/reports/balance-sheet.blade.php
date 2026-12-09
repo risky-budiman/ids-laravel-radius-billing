@@ -23,7 +23,7 @@
 
     <div class="max-w-6xl mx-auto space-y-4">
         <div class="report-doc">
-            <div class="grid grid-cols-1 lg:grid-cols-2 print:grid-cols-1 gap-x-10">
+            <div class="grid grid-cols-1 lg:grid-cols-2 print:block gap-x-10">
                 {{-- AKTIVA --}}
                 <table class="report-table">
                     <thead><tr><th>Aktiva</th><th class="amount">Saldo (Rp)</th></tr></thead>

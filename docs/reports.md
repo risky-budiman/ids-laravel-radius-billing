@@ -36,3 +36,9 @@ Umur piutang & daftar yang akan diisolir — lihat `docs/billing.md` › *Piutan
 ## Rekap Tiket
 
 Kinerja petugas & SLA — lihat `docs/ticketing.md` › *Rekap Tiket*.
+
+## Catatan cetak (mulai v1.26.2)
+
+- Kolom tabel laporan diberi jarak saat dicetak, sehingga kolom Rekening pada Rekening Koran gabungan tidak lagi terpecah per kata.
+- Laporan panjang (misalnya Neraca) langsung mulai di halaman 1 dan bersambung ke halaman berikutnya, tidak lagi menyisakan halaman 1 kosong.
+- Baris total dicetak sekali di akhir tabel, tidak diulang di setiap halaman.
