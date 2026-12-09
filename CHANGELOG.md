@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.24.1] - 2026-12-09
+
+### Peningkatan
+- Version number for staff app staff and OLT management
+
 ## [v1.24.0] - 2026-12-09
 
 ### Fitur baru

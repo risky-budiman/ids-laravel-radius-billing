@@ -247,7 +247,7 @@ Daftar ONU per port PON HSGQ (MAC, nama, Rx power, jarak) dibaca lewat **SNMP**.
 - Deskripsi ONU (mis. nama pelanggan) tidak tersedia di SNMP HSGQ; yang tampil adalah *nama* ONU.
 - Model/firmware HSGQ lain mungkin memakai OID berbeda. Bila daftar kosong, laporkan model & firmware-nya.
 
-### Kelola OLT & ONU dari aplikasi staf (mulai v1.23.4)
+### Kelola OLT & ONU dari aplikasi staf (mulai v1.24.0)
 
 Di aplikasi Admin Portal, menu **NOC** punya tombol **Kelola OLT & ONU**:
 - **Daftar OLT** dengan status, jumlah port dan pelanggan; **Tambah OLT** (administrator), lalu per OLT: **Ubah**, **Hapus**, **Sinkron semua port**.
