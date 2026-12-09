@@ -13,7 +13,7 @@
                 <form method="GET" class="flex flex-wrap items-end gap-2" x-data="{ period: '{{ $isYear ? 'year' : 'month' }}' }">
                     <div>
                         <label for="account" class="label !mb-1 text-xs">Rekening</label>
-                        <select id="account" name="account" class="input !h-9 !w-auto max-w-[16rem]">
+                        <select id="account" name="account" class="input !h-9 !w-auto max-w-[22rem]" onchange="this.form.submit()">
                             @if(auth()->user()->isAdministrator() && $available->count() > 1)
                                 <option value="all" @selected($multi)>Semua rekening (gabungan)</option>
                             @endif
@@ -65,7 +65,7 @@
             <div class="no-print rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
                 <div class="flex gap-3">
                     <x-icon name="exclamation" class="w-5 h-5 shrink-0 mt-0.5" />
-                    <div class="space-y-2">
+                    <div class="space-y-2 min-w-0">
                         <p class="font-semibold">Saldo di menu Kas &amp; Bank berbeda dari jumlah mutasinya</p>
                         <ul class="space-y-0.5">
                             @foreach($drift as $d)
@@ -76,11 +76,14 @@
                                 </li>
                             @endforeach
                         </ul>
-                        <p class="text-amber-800/90 dark:text-amber-200/80">
-                            Rekening koran ini dihitung dari mutasi (seperti rekening koran bank), jadi saldo akhirnya mengikuti mutasi.
-                            Selisih biasanya terjadi karena ada transaksi yang terhapus di luar aplikasi (langsung di database / restore).
-                            Cocokkan dengan mutasi bank asli, lalu catat transaksi penyesuaian bila memang ada dana yang belum tercatat.
-                        </p>
+                        <details>
+                            <summary class="cursor-pointer select-none font-medium">Kenapa terjadi &amp; cara memperbaiki</summary>
+                            <p class="mt-1 text-amber-800/90 dark:text-amber-200/80">
+                                Rekening koran ini dihitung dari mutasi (seperti rekening koran bank), jadi saldo akhirnya mengikuti mutasi.
+                                Selisih biasanya terjadi karena ada transaksi yang terhapus di luar aplikasi (langsung di database / restore).
+                                Cocokkan dengan mutasi bank asli, lalu catat transaksi penyesuaian bila memang ada dana yang belum tercatat.
+                            </p>
+                        </details>
                         @canroute('bank-reconciliation.index')
                             <a href="{{ route('bank-reconciliation.index') }}" class="inline-block font-semibold underline">Import mutasi bank & rekonsiliasi →</a>
                         @endcanroute
@@ -180,8 +183,8 @@
                                             <span class="block text-[11px] text-surface-400">{{ $r['date']->format('H:i') }}</span>
                                         @endif
                                     </td>
-                                    @if($multi)<td class="text-xs whitespace-nowrap">{{ $r['account'] }}</td>@endif
-                                    <td class="min-w-[16rem]">
+                                    @if($multi)<td class="pr-6 text-xs text-surface-500 dark:text-surface-400 max-w-[12rem]">{{ $r['account'] }}</td>@endif
+                                    <td class="min-w-[16rem] pr-6">
                                         <div class="text-surface-800 dark:text-surface-200">{{ $r['description'] ?: '—' }}</div>
                                         @if($r['reference'] || $r['category'])
                                             <div class="text-[11px] text-surface-400 mt-0.5">

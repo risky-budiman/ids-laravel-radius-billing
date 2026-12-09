@@ -40,12 +40,14 @@
                                     <td>
                                         <span class="report-code">{{ $account->code }}</span>{{ $account->name }}
                                         @foreach($banks as $bank)
-                                            <span class="block text-xs text-surface-500 dark:text-surface-400 no-print">
-                                                {{ $bank->bank_name }} · {{ $bank->account_name }}{{ $bank->account_number ? ' · No. ' . $bank->account_number : '' }}
-                                                @if($canStatement && (auth()->user()->isAdministrator() || (int) $bank->user_id === (int) auth()->id()))
-                                                    · <a href="{{ route('bank-statement.index', ['account' => $bank->id]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Rekening koran</a>
-                                                @endif
-                                                · <a href="{{ route('accounting.reports.cash-flow', ['account' => 'b' . $bank->id, 'start_date' => $monthStart, 'end_date' => $date]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Arus kas</a>
+                                            <span class="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-surface-500 dark:text-surface-400 no-print">
+                                                <span>{{ $bank->bank_name }} · {{ $bank->account_name }}{{ $bank->account_number ? ' · No. ' . $bank->account_number : '' }}</span>
+                                                <span class="whitespace-nowrap">
+                                                    @if($canStatement && (auth()->user()->isAdministrator() || (int) $bank->user_id === (int) auth()->id()))
+                                                        <a href="{{ route('bank-statement.index', ['account' => $bank->id]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Rekening koran</a> ·
+                                                    @endif
+                                                    <a href="{{ route('accounting.reports.cash-flow', ['account' => 'b' . $bank->id, 'start_date' => $monthStart, 'end_date' => $date]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Arus kas</a>
+                                                </span>
                                             </span>
                                         @endforeach
                                         @if($banks->isEmpty())

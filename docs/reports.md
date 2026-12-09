@@ -25,6 +25,8 @@ Pelanggan dihitung berlangganan sejak tanggal aktivasi sampai tanggal berhenti; 
 - **Rekening Koran**: mutasi dan saldo per rekening Kas & Bank.
 - **Jurnal Umum / Buku Besar**: semua jurnal otomatis & manual, bisa difilter per akun.
 
+**Tata letak laporan** (mulai v1.26.1): judul & periode di kiri, tombol Ekspor/Cetak di kanan, dan filter (rekening, periode, tanggal) di bilah tersendiri di bawahnya, sama di semua laporan. Arus Kas menampilkan ringkasan saldo awal, kas masuk, kas keluar dan saldo akhir; baris rincian bernilai nol ditulis "–". Rekening Koran: mengganti rekening langsung menampilkan laporannya, kolom rekening tidak lagi menempel ke keterangan, dan penjelasan peringatan selisih saldo bisa dibuka/tutup.
+
 **Ekspor Excel** tersedia untuk KPI Bisnis, Buku Besar, Arus Kas, Rekening Koran dan Rekap Tiket (tombol di halaman masing-masing).
 
 ## Piutang

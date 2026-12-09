@@ -3,16 +3,21 @@
     $amt = fn ($v) => rupiah($v, 0);
     $neg = fn ($v) => '(' . rupiah($v, 0, false) . ')';
     $cls = fn ($v) => $v < 0 ? 'amount-neg' : '';
+    // Baris rincian bernilai nol cukup tanda pisah agar angka yang ada lebih mudah dibaca
+    $line = fn ($v) => abs($v) < 0.005 ? '–' : $amt($v);
+    $lineNeg = fn ($v) => abs($v) < 0.005 ? '–' : $neg($v);
+    $cashIn = $operatingIn + $financingIn + $otherIn + $transferIn;
+    $cashOut = $operatingOut + $investingOut + $otherOut + $transferOut;
 @endphp
 
 <x-app-layout>
     <x-slot name="header">
-        <x-report-header title="Laporan Arus Kas" :subtitle="'Metode langsung · ' . $accountLabel . ' · ' . $fmtDate($startDate) . ' – ' . $fmtDate($endDate)">
+        <x-report-header title="Laporan Arus Kas" :subtitle="$accountLabel . ' · ' . $fmtDate($startDate) . ' – ' . $fmtDate($endDate) . ' · metode langsung'">
             <x-slot name="filters">
                 <form method="GET" class="flex flex-wrap items-end gap-2">
                     <div>
                         <label for="account" class="label !mb-1 text-xs">Rekening</label>
-                        <select id="account" name="account" class="input !h-9" onchange="this.form.submit()">
+                        <select id="account" name="account" class="input !h-9 !w-auto max-w-[22rem]" onchange="this.form.submit()">
                             <option value="all" @selected($account === 'all')>Semua rekening (gabungan)</option>
                             @foreach($accountOptions as $opt)
                                 <option value="{{ $opt['value'] }}" @selected($account === $opt['value'])>{{ $opt['label'] }}</option>
@@ -44,37 +49,52 @@
         </x-report-header>
     </x-slot>
 
-    <div class="max-w-4xl mx-auto">
+    <div class="max-w-5xl mx-auto space-y-6">
+        {{-- Ringkasan (layar saja; cetakan cukup tabel) --}}
+        <div class="no-print grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <x-stat-card label="Saldo awal" :value="$amt($openingCash)" icon="credit-card" tone="gray" :hint="'Per ' . $fmtDate($startDate)" />
+            <x-stat-card label="Kas masuk" :value="$amt($cashIn)" icon="arrow-down" tone="success" />
+            <x-stat-card label="Kas keluar" :value="$amt($cashOut)" icon="arrow-up" tone="danger" />
+            <x-stat-card label="Saldo akhir" :value="$amt($closingCash)" icon="cash" tone="primary" :hint="'Per ' . $fmtDate($endDate)" />
+        </div>
+
         @if($account !== 'all')
-            <p class="mb-3 text-sm text-surface-500 dark:text-surface-400 no-print">
-                Arus kas satu rekening dihitung dari jurnal akunnya; uang dari/ke rekening lain tampil sebagai transfer.
-                @if($sharedAccount) Akun ini dipakai lebih dari satu rekening, jadi angkanya gabungan rekening-rekening tersebut. @endif
-                @if(str_starts_with($account, 'b') && Route::has('bank-statement.index'))
-                    <a href="{{ route('bank-statement.index', ['account' => substr($account, 1)]) }}" class="text-primary-600 hover:underline dark:text-primary-400">Buka Rekening Koran</a>
-                @endif
-            </p>
+            <div class="no-print flex gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+                <x-icon name="exclamation" class="w-5 h-5 shrink-0 mt-0.5" />
+                <div class="space-y-1">
+                    <p>Arus kas satu rekening dihitung dari jurnal akunnya; uang dari/ke rekening kas/bank lain tampil di bagian <strong>Transfer antar rekening</strong>.</p>
+                    @if($sharedAccount)
+                        <p>Akun ini dipakai lebih dari satu rekening, jadi angkanya gabungan rekening-rekening tersebut. Hubungkan tiap rekening ke akun rinciannya sendiri di menu Kas &amp; Bank.</p>
+                    @endif
+                    @if(str_starts_with($account, 'b'))
+                        @canroute('bank-statement.index')
+                            <a href="{{ route('bank-statement.index', ['account' => substr($account, 1)]) }}" class="inline-block font-semibold underline">Buka rekening koran →</a>
+                        @endcanroute
+                    @endif
+                </div>
+            </div>
         @endif
         <div class="report-doc">
             <table class="report-table">
                 <thead><tr><th>Keterangan</th><th class="amount">Jumlah (Rp)</th></tr></thead>
                 <tbody>
                     <tr class="report-section"><td colspan="2">Arus kas dari aktivitas operasional</td></tr>
-                    <tr class="report-row"><td>Penerimaan kas dari pelanggan</td><td class="amount">{{ $amt($operatingIn) }}</td></tr>
-                    <tr class="report-row"><td>Pembayaran kas kepada pemasok &amp; karyawan</td><td class="amount">{{ $neg($operatingOut) }}</td></tr>
+                    <tr class="report-row"><td>Penerimaan kas dari pelanggan</td><td class="amount">{{ $line($operatingIn) }}</td></tr>
+                    <tr class="report-row"><td>Pembayaran kas kepada pemasok &amp; karyawan</td><td class="amount">{{ $lineNeg($operatingOut) }}</td></tr>
                     <tr class="report-subtotal"><td>Kas neto dari aktivitas operasional</td><td class="amount {{ $cls($netOperating) }}">{{ $amt($netOperating) }}</td></tr>
 
                     <tr class="report-section"><td colspan="2">Arus kas dari aktivitas investasi</td></tr>
-                    <tr class="report-row"><td>Pembelian inventaris &amp; aset tetap</td><td class="amount">{{ $neg($investingOut) }}</td></tr>
+                    <tr class="report-row"><td>Pembelian inventaris &amp; aset tetap</td><td class="amount">{{ $lineNeg($investingOut) }}</td></tr>
                     <tr class="report-subtotal"><td>Kas neto dari aktivitas investasi</td><td class="amount {{ $cls($netInvesting) }}">{{ $amt($netInvesting) }}</td></tr>
 
                     <tr class="report-section"><td colspan="2">Arus kas dari aktivitas pendanaan</td></tr>
-                    <tr class="report-row"><td>Penerimaan modal / pinjaman</td><td class="amount">{{ $amt($financingIn) }}</td></tr>
+                    <tr class="report-row"><td>Penerimaan modal / pinjaman</td><td class="amount">{{ $line($financingIn) }}</td></tr>
                     <tr class="report-subtotal"><td>Kas neto dari aktivitas pendanaan</td><td class="amount {{ $cls($netFinancing) }}">{{ $amt($netFinancing) }}</td></tr>
 
                     @if($account !== 'all')
                         <tr class="report-section"><td colspan="2">Transfer antar rekening</td></tr>
-                        <tr class="report-row"><td>Masuk dari rekening kas/bank lain</td><td class="amount">{{ $amt($transferIn) }}</td></tr>
-                        <tr class="report-row"><td>Keluar ke rekening kas/bank lain</td><td class="amount">{{ $neg($transferOut) }}</td></tr>
+                        <tr class="report-row"><td>Masuk dari rekening kas/bank lain</td><td class="amount">{{ $line($transferIn) }}</td></tr>
+                        <tr class="report-row"><td>Keluar ke rekening kas/bank lain</td><td class="amount">{{ $lineNeg($transferOut) }}</td></tr>
                         <tr class="report-subtotal"><td>Transfer neto</td><td class="amount {{ $cls($netTransfer) }}">{{ $amt($netTransfer) }}</td></tr>
                     @endif
 

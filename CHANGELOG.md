@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.26.1] - 2026-12-09
+
+### Perbaikan
+- **reports:** Tidier bank statement and cash flow pages; report filters sit in their own bar under the title
+
 ## [v1.26.0] - 2026-12-09
 
 ### Fitur baru
