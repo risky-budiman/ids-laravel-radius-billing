@@ -64,156 +64,159 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
     // Public: Login
     Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:10,1');
 
-    // Protected: semua route admin wajib token Sanctum milik STAF yang aktif.
-    // Batasan role per kelompok disamakan dengan route web (routes/web.php).
+    // Protected: semua route admin wajib token Sanctum milik STAF yang aktif (admin.role), lalu hak akses tiap
+    // endpoint = hak akses halaman web yang setara (admin.can:<nama rute web>, lewat RouteAccess). Dengan begitu
+    // aplikasi staf mengikuti aturan web: role, hak role baru (finance, supervisor, manajemen lihat saja),
+    // "juga sales", dan pengecualian di "Hak Akses per Role".
     Route::middleware(['auth:sanctum', 'admin.role'])->group(function () {
-        // Auth & Dashboard (semua staf)
+        // Auth & Dashboard (semua staf; dashboard aplikasi juga dipakai mitra)
         Route::post('/logout', [AdminAuthController::class, 'logout']);
         Route::get('/profile', [AdminAuthController::class, 'profile']);
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
-        // Kepegawaian: absensi, cuti/izin, lembur, slip gaji (semua karyawan internal, bukan mitra);
-        // persetujuan dicek per aksi dengan hak akses rute web hr.* (bawaan HR & administrator)
-        Route::middleware('admin.role:administrator,admin,teknisi,kasir,sales,cs,hr,finance,supervisor,manajemen')->prefix('hr')->group(function () {
+        // Kepegawaian milik sendiri (absensi, cuti, lembur, slip, pinjaman) + persetujuan HR.
+        // Persetujuan dicek lagi per aksi di HrController dengan hak rute web hr.*.
+        Route::prefix('hr')->group(function () {
             $hr = \App\Http\Controllers\Api\v1\Admin\HrController::class;
-            Route::get('/me', [$hr, 'me']);
-            Route::post('/attendance/check-in', [$hr, 'checkIn'])->middleware('throttle:10,1');
-            Route::post('/attendance/check-out', [$hr, 'checkOut'])->middleware('throttle:10,1');
-            Route::get('/attendance', [$hr, 'attendance']);
-            Route::get('/leaves', [$hr, 'leaves']);
-            Route::post('/leaves', [$hr, 'storeLeave']);
-            Route::post('/leaves/{leave}/cancel', [$hr, 'cancelLeave']);
-            Route::get('/overtime', [$hr, 'overtime']);
-            Route::post('/overtime', [$hr, 'storeOvertime']);
-            Route::post('/overtime/{overtime}/cancel', [$hr, 'cancelOvertime']);
-            Route::get('/payslips', [$hr, 'payslips']);
-            Route::get('/payslips/{payslip}', [$hr, 'payslip']);
-            Route::get('/loans', [$hr, 'loans']);
-            Route::post('/loans', [$hr, 'storeLoan']);
-            Route::post('/loans/{loan}/cancel', [$hr, 'cancelLoan']);
-            Route::get('/approvals', [$hr, 'approvals']);
-            Route::post('/approvals/loans/{loan}', [$hr, 'decideLoan']);
-            Route::post('/approvals/leaves/{leave}', [$hr, 'decideLeave']);
-            Route::post('/approvals/overtime/{overtime}', [$hr, 'decideOvertime']);
+            Route::get('/me', [$hr, 'me'])->middleware('admin.can:my-attendance.index');
+            Route::post('/attendance/check-in', [$hr, 'checkIn'])->middleware(['admin.can:my-attendance.check-in', 'throttle:10,1']);
+            Route::post('/attendance/check-out', [$hr, 'checkOut'])->middleware(['admin.can:my-attendance.check-out', 'throttle:10,1']);
+            Route::get('/attendance', [$hr, 'attendance'])->middleware('admin.can:my-attendance.index');
+            Route::get('/leaves', [$hr, 'leaves'])->middleware('admin.can:my-leaves.index');
+            Route::post('/leaves', [$hr, 'storeLeave'])->middleware('admin.can:my-leaves.store');
+            Route::post('/leaves/{leave}/cancel', [$hr, 'cancelLeave'])->middleware('admin.can:my-leaves.cancel');
+            Route::get('/overtime', [$hr, 'overtime'])->middleware('admin.can:my-overtime.index');
+            Route::post('/overtime', [$hr, 'storeOvertime'])->middleware('admin.can:my-overtime.store');
+            Route::post('/overtime/{overtime}/cancel', [$hr, 'cancelOvertime'])->middleware('admin.can:my-overtime.cancel');
+            Route::get('/payslips', [$hr, 'payslips'])->middleware('admin.can:my-payslips.index');
+            Route::get('/payslips/{payslip}', [$hr, 'payslip'])->middleware('admin.can:my-payslips.show');
+            Route::get('/loans', [$hr, 'loans'])->middleware('admin.can:my-loans.index');
+            Route::post('/loans', [$hr, 'storeLoan'])->middleware('admin.can:my-loans.store');
+            Route::post('/loans/{loan}/cancel', [$hr, 'cancelLoan'])->middleware('admin.can:my-loans.cancel');
+            Route::get('/approvals', [$hr, 'approvals'])->middleware('admin.can:my-attendance.index');
+            Route::post('/approvals/loans/{loan}', [$hr, 'decideLoan'])->middleware('admin.can:hr.loans.index');
+            Route::post('/approvals/leaves/{leave}', [$hr, 'decideLeave'])->middleware('admin.can:hr.approvals.index');
+            Route::post('/approvals/overtime/{overtime}', [$hr, 'decideOvertime'])->middleware('admin.can:hr.approvals.index');
         });
 
-        // Customers (Fase 3) — operasional. CS ikut (keputusan pemilik 02/12): lihat, daftar, ubah kontak, reset FUP;
-        // aksi massal status tetap ditolak bagi CS & sales di controller.
-        Route::middleware('admin.role:administrator,admin,teknisi,sales,cs')->group(function () {
-            Route::get('/customers/form-data', [AdminCustomerController::class, 'formData']);
-            Route::post('/customers/bulk-action', [AdminCustomerController::class, 'bulkAction']);
-            Route::post('/customers/{id}/reset-fup', [AdminCustomerController::class, 'resetFup']);
-            Route::apiResource('/customers', AdminCustomerController::class)->except(['destroy']);
-        });
-        // Wizard aktivasi & dismantle (aplikasi mobile teknisi) — bukan sales
-        Route::middleware('admin.role:administrator,admin,teknisi')->group(function () {
-            $w = \App\Http\Controllers\Api\v1\Admin\CustomerActivationController::class;
-            Route::get('/customers/{id}/activation', [$w, 'activationForm'])->whereNumber('id');
-            Route::post('/customers/{id}/activate', [$w, 'activate'])->whereNumber('id');
-            Route::get('/customers/{id}/dismantle', [$w, 'dismantleForm'])->whereNumber('id');
-            Route::post('/customers/{id}/dismantle', [$w, 'dismantle'])->whereNumber('id');
-            Route::post('/customers/{id}/request-dismantle', [$w, 'requestDismantle'])->whereNumber('id');
-            Route::get('/customers/{id}/installation-report', [$w, 'installationReport'])->whereNumber('id');
-            Route::post('/installation-reports/{id}/sign', [$w, 'signInstallationReport'])->whereNumber('id');
-        });
-        Route::delete('/customers/{customer}', [AdminCustomerController::class, 'destroy'])
-            ->middleware('admin.role:administrator,admin')->name('customers.destroy');
+        // Pelanggan (aksi massal status tetap ditolak bagi CS & sales di controller)
+        $c = AdminCustomerController::class;
+        Route::get('/customers/form-data', [$c, 'formData'])->middleware('admin.can:customers.create');
+        Route::post('/customers/bulk-action', [$c, 'bulkAction'])->middleware('admin.can:customers.bulk-action');
+        Route::post('/customers/{id}/reset-fup', [$c, 'resetFup'])->middleware('admin.can:customers.reset-fup');
+        Route::get('/customers', [$c, 'index'])->middleware('admin.can:customers.index')->name('customers.index');
+        Route::post('/customers', [$c, 'store'])->middleware('admin.can:customers.store')->name('customers.store');
+        Route::get('/customers/{customer}', [$c, 'show'])->middleware('admin.can:customers.show')->name('customers.show');
+        Route::match(['put', 'patch'], '/customers/{customer}', [$c, 'update'])->middleware('admin.can:customers.update')->name('customers.update');
+        Route::delete('/customers/{customer}', [$c, 'destroy'])->middleware('admin.can:customers.destroy')->name('customers.destroy');
 
-        // Packages (Fase 4) — baca: semua staf, ubah: admin
-        Route::apiResource('/packages', AdminPackageController::class)->only(['index', 'show']);
-        Route::apiResource('/packages', AdminPackageController::class)->only(['store', 'update', 'destroy'])
-            ->middleware('admin.role:administrator,admin');
+        // Wizard aktivasi, BA & dismantle (aplikasi teknisi)
+        $w = \App\Http\Controllers\Api\v1\Admin\CustomerActivationController::class;
+        Route::get('/customers/{id}/activation', [$w, 'activationForm'])->whereNumber('id')->middleware('admin.can:customers.activate');
+        Route::post('/customers/{id}/activate', [$w, 'activate'])->whereNumber('id')->middleware('admin.can:customers.activate.store');
+        Route::get('/customers/{id}/dismantle', [$w, 'dismantleForm'])->whereNumber('id')->middleware('admin.can:customers.dismantle');
+        Route::post('/customers/{id}/dismantle', [$w, 'dismantle'])->whereNumber('id')->middleware('admin.can:customers.dismantle.store');
+        Route::post('/customers/{id}/request-dismantle', [$w, 'requestDismantle'])->whereNumber('id')->middleware('admin.can:customers.request-dismantle');
+        Route::get('/customers/{id}/installation-report', [$w, 'installationReport'])->whereNumber('id')->middleware('admin.can:installation-reports.show');
+        Route::post('/installation-reports/{id}/sign', [$w, 'signInstallationReport'])->whereNumber('id')->middleware('admin.can:installation-reports.sign');
 
-        // Invoices (Fase 5) — admin & kasir
-        Route::middleware('admin.role:administrator,admin,kasir')->group(function () {
-            Route::post('/invoices/bulk-mark-paid', [AdminInvoiceController::class, 'bulkMarkPaid']);
-            Route::post('/invoices/bulk-delete', [AdminInvoiceController::class, 'bulkDelete']);
-            Route::post('/invoices/{id}/pay', [AdminInvoiceController::class, 'pay']);
-            Route::post('/invoices/{id}/whatsapp', [AdminInvoiceController::class, 'sendWhatsApp']);
-            Route::apiResource('/invoices', AdminInvoiceController::class);
-        });
+        // Paket
+        $p = AdminPackageController::class;
+        Route::get('/packages', [$p, 'index'])->middleware('admin.can:packages.index')->name('packages.index');
+        Route::get('/packages/{package}', [$p, 'show'])->middleware('admin.can:packages.show')->name('packages.show');
+        Route::post('/packages', [$p, 'store'])->middleware('admin.can:packages.store')->name('packages.store');
+        Route::match(['put', 'patch'], '/packages/{package}', [$p, 'update'])->middleware('admin.can:packages.update')->name('packages.update');
+        Route::delete('/packages/{package}', [$p, 'destroy'])->middleware('admin.can:packages.destroy')->name('packages.destroy');
 
-        // Tickets (Fase 6) — CS ikut, sama dengan web
-        Route::middleware('admin.role:administrator,admin,teknisi,sales,cs')->group(function () {
-            Route::post('/tickets/{id}/claim', [AdminTicketController::class, 'claim']);
-            Route::post('/tickets/{id}/reply', [AdminTicketController::class, 'reply']);
-            Route::post('/tickets/{id}/close', [AdminTicketController::class, 'close']);
-            Route::apiResource('/tickets', AdminTicketController::class);
-        });
+        // Tagihan
+        $i = AdminInvoiceController::class;
+        Route::post('/invoices/bulk-mark-paid', [$i, 'bulkMarkPaid'])->middleware('admin.can:invoices.bulk-mark-paid');
+        Route::post('/invoices/bulk-delete', [$i, 'bulkDelete'])->middleware('admin.can:invoices.bulk-delete');
+        Route::post('/invoices/{id}/pay', [$i, 'pay'])->middleware('admin.can:invoices.pay');
+        Route::post('/invoices/{id}/whatsapp', [$i, 'sendWhatsApp'])->middleware('admin.can:invoices.whatsapp');
+        Route::get('/invoices', [$i, 'index'])->middleware('admin.can:invoices.index')->name('invoices.index');
+        Route::post('/invoices', [$i, 'store'])->middleware('admin.can:invoices.store')->name('invoices.store');
+        Route::get('/invoices/{invoice}', [$i, 'show'])->middleware('admin.can:invoices.show')->name('invoices.show');
+        Route::match(['put', 'patch'], '/invoices/{invoice}', [$i, 'update'])->middleware('admin.can:invoices.update')->name('invoices.update');
+        Route::delete('/invoices/{invoice}', [$i, 'destroy'])->middleware('admin.can:invoices.destroy')->name('invoices.destroy');
 
-        // Online Users, NOC, Inventory (Fase 7-9) — teknis
-        Route::middleware('admin.role:administrator,admin,teknisi')->group(function () {
-            Route::get('/online-users', [AdminOnlineUserController::class, 'index']);
-            Route::post('/online-users/{id}/kick', [AdminOnlineUserController::class, 'kick']);
-            Route::post('/online-users/{id}/force-close', [AdminOnlineUserController::class, 'forceClose']);
+        // Tiket
+        $t = AdminTicketController::class;
+        Route::post('/tickets/{id}/claim', [$t, 'claim'])->middleware('admin.can:tickets.claim');
+        Route::post('/tickets/{id}/reply', [$t, 'reply'])->middleware('admin.can:tickets.reply');
+        Route::post('/tickets/{id}/close', [$t, 'close'])->middleware('admin.can:tickets.update');
+        Route::get('/tickets', [$t, 'index'])->middleware('admin.can:tickets.index')->name('tickets.index');
+        Route::post('/tickets', [$t, 'store'])->middleware('admin.can:tickets.store')->name('tickets.store');
+        Route::get('/tickets/{ticket}', [$t, 'show'])->middleware('admin.can:tickets.show')->name('tickets.show');
+        Route::match(['put', 'patch'], '/tickets/{ticket}', [$t, 'update'])->middleware('admin.can:tickets.update')->name('tickets.update');
+        Route::delete('/tickets/{ticket}', [$t, 'destroy'])->middleware('admin.can:tickets.destroy')->name('tickets.destroy');
 
-            Route::get('/noc', [AdminNocController::class, 'index']);
-            Route::get('/noc/discovery', [AdminNocController::class, 'discovery']);
-            Route::get('/noc/signals', [AdminNocController::class, 'signals']);
-            Route::post('/noc/olts/{id}/test-connection', [AdminNocController::class, 'testConnection']);
+        // Online users
+        Route::get('/online-users', [AdminOnlineUserController::class, 'index'])->middleware('admin.can:online-users.index');
+        Route::post('/online-users/{id}/kick', [AdminOnlineUserController::class, 'kick'])->middleware('admin.can:online-users.kick');
+        Route::post('/online-users/{id}/force-close', [AdminOnlineUserController::class, 'forceClose'])->middleware('admin.can:online-users.force-close');
 
-            Route::get('/inventory', [AdminInventoryController::class, 'index']);
-            Route::post('/inventory', [AdminInventoryController::class, 'store']);
-            Route::get('/inventory/{id}/serials', [AdminInventoryController::class, 'serials']);
-            Route::post('/inventory/{id}/movement', [AdminInventoryController::class, 'recordMovement']);
-            Route::get('/inventory/fixed-assets', [AdminInventoryController::class, 'fixedAssets']);
-            Route::get('/inventory/suppliers', [AdminInventoryController::class, 'suppliers']);
+        // NOC & OLT
+        Route::get('/noc', [AdminNocController::class, 'index'])->middleware('admin.can:noc.index');
+        Route::get('/noc/discovery', [AdminNocController::class, 'discovery'])->middleware('admin.can:noc.discovery');
+        Route::get('/noc/signals', [AdminNocController::class, 'signals'])->middleware('admin.can:noc.signals');
+        Route::post('/noc/olts/{id}/test-connection', [AdminNocController::class, 'testConnection'])->middleware('admin.can:olts.test-connection');
 
-            // GenieACS — perangkat pelanggan
-            Route::get('/genieacs/servers', [AdminGenieAcsController::class, 'servers']);
-        });
+        // Gudang
+        Route::get('/inventory', [AdminInventoryController::class, 'index'])->middleware('admin.can:inventory.index');
+        Route::post('/inventory', [AdminInventoryController::class, 'store'])->middleware('admin.can:inventory.store');
+        Route::get('/inventory/fixed-assets', [AdminInventoryController::class, 'fixedAssets'])->middleware('admin.can:fixed-assets.index');
+        Route::get('/inventory/suppliers', [AdminInventoryController::class, 'suppliers'])->middleware('admin.can:suppliers.index');
+        Route::get('/inventory/{id}/serials', [AdminInventoryController::class, 'serials'])->middleware('admin.can:inventory.show');
+        Route::post('/inventory/{id}/movement', [AdminInventoryController::class, 'recordMovement'])->middleware('admin.can:inventory.stock-in.store');
 
-        // Finance (Fase 10) — kasir & finance boleh lihat & catat transaksi, kelola rekening/transfer: admin
-        Route::middleware('admin.role:administrator,admin,kasir,finance')->group(function () {
-            Route::get('/finance/accounts', [AdminFinanceController::class, 'accounts']);
-            Route::get('/finance/transactions', [AdminFinanceController::class, 'transactions']);
-            Route::post('/finance/transaction', [AdminFinanceController::class, 'recordTransaction']);
-        });
-        Route::middleware('admin.role:administrator,admin')->group(function () {
-            Route::post('/finance/accounts', [AdminFinanceController::class, 'storeAccount']);
-            Route::put('/finance/accounts/{id}', [AdminFinanceController::class, 'updateAccount']);
-            Route::delete('/finance/accounts/{id}', [AdminFinanceController::class, 'deleteAccount']);
-            Route::post('/finance/transfer', [AdminFinanceController::class, 'transfer']);
+        // Kas & Bank (non-administrator hanya melihat rekening miliknya, di controller)
+        $f = AdminFinanceController::class;
+        Route::get('/finance/accounts', [$f, 'accounts'])->middleware('admin.can:bank-accounts.index');
+        Route::get('/finance/transactions', [$f, 'transactions'])->middleware('admin.can:bank-statement.index');
+        Route::post('/finance/transaction', [$f, 'recordTransaction'])->middleware('admin.can:bank-transactions.process-income');
+        Route::post('/finance/accounts', [$f, 'storeAccount'])->middleware('admin.can:bank-accounts.store');
+        Route::put('/finance/accounts/{id}', [$f, 'updateAccount'])->middleware('admin.can:bank-accounts.update');
+        Route::delete('/finance/accounts/{id}', [$f, 'deleteAccount'])->middleware('admin.can:bank-accounts.destroy');
+        Route::post('/finance/transfer', [$f, 'transfer'])->middleware('admin.can:bank-transactions.process-transfer');
 
-            // Accounting (Fase 11)
-            Route::get('/accounting/coa', [AdminAccountingController::class, 'coa']);
-            Route::get('/accounting/journals', [AdminAccountingController::class, 'journals']);
-            Route::get('/accounting/profit-loss', [AdminAccountingController::class, 'profitLoss']);
-            Route::get('/accounting/balance-sheet', [AdminAccountingController::class, 'balanceSheet']);
-            Route::get('/accounting/cash-flow', [AdminAccountingController::class, 'cashFlow']);
-            Route::get('/accounting/tax-summary', [AdminAccountingController::class, 'taxSummary']);
-            Route::get('/accounting/ledger', [AdminAccountingController::class, 'ledger']);
-            Route::get('/accounting/closing-periods', [AdminAccountingController::class, 'closingPeriods']);
-            Route::post('/accounting/closing/process', [AdminAccountingController::class, 'processClosing']);
-            Route::post('/accounting/closing/reopen', [AdminAccountingController::class, 'reopenClosing']);
-            Route::post('/accounting/sync-journals', [AdminAccountingController::class, 'syncJournals']);
-            Route::delete('/accounting/journals/bulk', [AdminAccountingController::class, 'bulkDestroyJournals']);
-            Route::delete('/accounting/journals/{id}', [AdminAccountingController::class, 'destroyJournal']);
-        });
+        // Akuntansi
+        $a = AdminAccountingController::class;
+        Route::get('/accounting/coa', [$a, 'coa'])->middleware('admin.can:accounting.coa.index');
+        Route::get('/accounting/journals', [$a, 'journals'])->middleware('admin.can:accounting.journals.index');
+        Route::get('/accounting/profit-loss', [$a, 'profitLoss'])->middleware('admin.can:accounting.reports.profit-loss');
+        Route::get('/accounting/balance-sheet', [$a, 'balanceSheet'])->middleware('admin.can:accounting.reports.balance-sheet');
+        Route::get('/accounting/cash-flow', [$a, 'cashFlow'])->middleware('admin.can:accounting.reports.cash-flow');
+        Route::get('/accounting/tax-summary', [$a, 'taxSummary'])->middleware('admin.can:accounting.reports.tax-summary');
+        Route::get('/accounting/ledger', [$a, 'ledger'])->middleware('admin.can:accounting.reports.ledger');
+        Route::get('/accounting/closing-periods', [$a, 'closingPeriods'])->middleware('admin.can:accounting.closing.index');
+        Route::post('/accounting/closing/process', [$a, 'processClosing'])->middleware('admin.can:accounting.closing.process');
+        Route::post('/accounting/closing/reopen', [$a, 'reopenClosing'])->middleware('admin.can:accounting.closing.reopen');
+        Route::post('/accounting/sync-journals', [$a, 'syncJournals'])->middleware('admin.can:accounting.closing.sync-journals');
+        Route::delete('/accounting/journals/bulk', [$a, 'bulkDestroyJournals'])->middleware('admin.can:accounting.journals.bulk-destroy');
+        Route::delete('/accounting/journals/{id}', [$a, 'destroyJournal'])->middleware('admin.can:accounting.journals.destroy');
 
-        // GenieACS — aksi ke modem pelanggan: administrator & teknisi (sama dengan web; dulu admin juga)
-        Route::middleware('admin.role:administrator,teknisi')->group(function () {
-            Route::get('/genieacs/devices', [AdminGenieAcsController::class, 'devices']);
-            Route::get('/genieacs/devices/{deviceId}', [AdminGenieAcsController::class, 'showDevice']);
-            Route::post('/genieacs/devices/{deviceId}/reboot', [AdminGenieAcsController::class, 'rebootDevice']);
-            Route::post('/genieacs/devices/{deviceId}/refresh', [AdminGenieAcsController::class, 'refreshDevice']);
-            Route::post('/genieacs/devices/{deviceId}/config', [AdminGenieAcsController::class, 'updateConfig']);
-            Route::post('/genieacs/devices/{deviceId}/tags', [AdminGenieAcsController::class, 'updateTags']);
-        });
+        // GenieACS — perangkat pelanggan (daftar server ACS dibutuhkan untuk memilih server perangkat)
+        $g = AdminGenieAcsController::class;
+        Route::get('/genieacs/servers', [$g, 'servers'])->middleware('admin.can:acs-servers.devices');
+        Route::get('/genieacs/devices', [$g, 'devices'])->middleware('admin.can:acs-servers.devices');
+        Route::get('/genieacs/devices/{deviceId}', [$g, 'showDevice'])->middleware('admin.can:acs-servers.show-device');
+        Route::post('/genieacs/devices/{deviceId}/reboot', [$g, 'rebootDevice'])->middleware('admin.can:acs-servers.reboot');
+        Route::post('/genieacs/devices/{deviceId}/refresh', [$g, 'refreshDevice'])->middleware('admin.can:acs-servers.refresh-device');
+        Route::post('/genieacs/devices/{deviceId}/config', [$g, 'updateConfig'])->middleware('admin.can:acs-servers.update-config');
+        Route::post('/genieacs/devices/{deviceId}/tags', [$g, 'updateTags'])->middleware('admin.can:acs-servers.update-tags');
 
-        // System Admin & konfigurasi server (Fase 12-13) — administrator saja
-        Route::middleware('admin.role:administrator')->group(function () {
-            Route::get('/admin/users', [AdminSystemAdminController::class, 'users']);
-            Route::post('/admin/users', [AdminSystemAdminController::class, 'storeUser']);
-            Route::post('/admin/users/{id}/toggle-status', [AdminSystemAdminController::class, 'toggleUserStatus']);
-            Route::get('/admin/settings', [AdminSystemAdminController::class, 'settings']);
-            Route::post('/admin/settings', [AdminSystemAdminController::class, 'updateSettings']);
-            Route::get('/admin/locations', [AdminSystemAdminController::class, 'networkLocations']);
-
-            Route::post('/genieacs/servers', [AdminGenieAcsController::class, 'storeServer']);
-            Route::put('/genieacs/servers/{id}', [AdminGenieAcsController::class, 'updateServer']);
-            Route::delete('/genieacs/servers/{id}', [AdminGenieAcsController::class, 'destroyServer']);
-            Route::post('/genieacs/devices/{deviceId}/factory-reset', [AdminGenieAcsController::class, 'factoryResetDevice']);
-        });
+        // Staf, pengaturan & server ACS — khusus administrator (rute web terkunci)
+        $s = AdminSystemAdminController::class;
+        Route::get('/admin/users', [$s, 'users'])->middleware('admin.can:users.index');
+        Route::post('/admin/users', [$s, 'storeUser'])->middleware('admin.can:users.store');
+        Route::post('/admin/users/{id}/toggle-status', [$s, 'toggleUserStatus'])->middleware('admin.can:users.toggle-status');
+        Route::get('/admin/settings', [$s, 'settings'])->middleware('admin.can:settings.company');
+        Route::post('/admin/settings', [$s, 'updateSettings'])->middleware('admin.can:settings.company.update');
+        Route::get('/admin/locations', [$s, 'networkLocations'])->middleware('admin.can:users.index');
+        Route::post('/genieacs/servers', [$g, 'storeServer'])->middleware('admin.can:acs-servers.store');
+        Route::put('/genieacs/servers/{id}', [$g, 'updateServer'])->middleware('admin.can:acs-servers.update');
+        Route::delete('/genieacs/servers/{id}', [$g, 'destroyServer'])->middleware('admin.can:acs-servers.destroy');
+        Route::post('/genieacs/devices/{deviceId}/factory-reset', [$g, 'factoryResetDevice'])->middleware('admin.can:acs-servers.destroy');
     });
 });

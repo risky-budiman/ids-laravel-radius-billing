@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'admin.role' => \App\Http\Middleware\AdminApiRole::class,
+            'admin.can' => \App\Http\Middleware\AdminApiCan::class,
         ]);
 
         // Header keamanan (clickjacking, nosniff, HSTS, izin kamera/lokasi) untuk semua respons

@@ -82,7 +82,8 @@ class AuthController extends Controller
                 'is_sales' => $user->hasSalesFlag(),   // efektif: penanda juga-sales hanya berlaku untuk role tertentu
                 'is_active' => (bool) $user->is_active,
                 'avatar_url' => $user->avatar_url,
-            ]
+            ],
+            'permissions' => \App\Support\AdminApiPermissions::for($user),
         ]);
     }
 
@@ -121,7 +122,8 @@ class AuthController extends Controller
                 'bank_account_number' => $user->bank_account_number,
                 'bank_account_name' => $user->bank_account_name,
                 'created_at' => $user->created_at->toIso8601String(),
-            ]
+            ],
+            'permissions' => \App\Support\AdminApiPermissions::for($user),
         ]);
     }
 }

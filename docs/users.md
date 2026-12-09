@@ -150,19 +150,24 @@ Selain password, masuk memerlukan **kode 6 digit** dari aplikasi authenticator d
 
 **Aplikasi mobile staf:** login API (`POST /api/v1/admin/login`) untuk akun ber-2FA menjawab **202** `{"two_factor_required": true}` bila belum mengirim kode; kirim ulang dengan field `code` (kode 6 digit atau kode cadangan). Kode salah → 422. Akun tanpa 2FA tidak berubah. Perbarui aplikasi mobile sebelum mewajibkan 2FA untuk role yang memakai aplikasi. **Aplikasi Admin-Portal versi 09/12/2026** sudah mendukungnya: setelah email & password, aplikasi meminta *Kode 6 digit / kode cadangan* (tombol *Ganti akun / batal* untuk kembali).
 
-**Menu aplikasi Admin-Portal per role** (disamakan dengan batasan API; versi 09/12/2026):
+**Hak akses aplikasi Admin-Portal = hak akses web** (mulai 09/12/2026). Setiap endpoint API aplikasi memeriksa halaman web yang setara, jadi aturan role, hak role baru (Finance, Supervisor, Manajemen lihat saja), penanda *juga sales*, dan pengecualian di **Hak Akses per Role** berlaku sama di web dan aplikasi. Aplikasi mengambil ulang hak akses tiap kali dibuka: perubahan di Hak Akses per Role langsung terlihat tanpa login ulang. Tombol aksi (tambah, ubah, hapus, bayar, kick, reboot, tutup buku, dll.) juga hanya tampil bila halaman/aksi web setaranya boleh.
 
-| Menu | Role |
+Menu bawaan per role (tanpa pengecualian):
+
+| Role | Menu aplikasi |
 | --- | --- |
-| Dashboard | semua staf |
-| Absensi & Cuti | semua staf kecuali mitra |
-| Pelanggan, Tiket | administrator, admin, teknisi, supervisor, sales, CS (+ staf bertanda *juga sales*) |
-| Tagihan & Kasir | administrator, admin, kasir |
-| NOC & OLT, Online Users, Gudang | administrator, admin, teknisi, supervisor |
-| GenieACS | administrator, teknisi, supervisor |
-| Keuangan (Kas/Bank) | administrator, admin, kasir, finance |
-| Paket, Akuntansi | administrator, admin |
-| Pengaturan & Staff | administrator |
+| Administrator | semua, termasuk Pengaturan & Staff dan server GenieACS |
+| Admin | Pelanggan, Paket, Tagihan, Tiket, Online Users, Gudang, Keuangan, Akuntansi (tanpa NOC & GenieACS, sama dengan web) |
+| Teknisi, Supervisor | Pelanggan, Paket, Tiket, NOC & OLT, GenieACS, Online Users, Gudang, Keuangan (kas milik sendiri) |
+| Kasir | Paket, Tagihan, Keuangan |
+| Sales | Pelanggan, Paket, Tiket |
+| CS | Pelanggan, Paket, Tagihan (lihat & kirim WA), Tiket, Online Users |
+| HR | Paket (+ persetujuan di Absensi & Cuti) |
+| Finance | Paket, Tagihan (lihat), Keuangan, Akuntansi |
+| Manajemen | lihat saja: Pelanggan, Paket, Tagihan, Tiket, Online Users, Keuangan, Akuntansi |
+| Mitra | Dashboard |
+
+Semua staf kecuali mitra juga punya **Dashboard** dan **Absensi & Cuti**. Staf bertanda *juga sales* mendapat menu Pelanggan & Tiket. Aplikasi versi lama (sebelum 09/12/2026) tetap berjalan, tetapi menunya belum mengikuti Hak Akses per Role; server tetap menolak aksi yang tidak diizinkan.
 
 Tambah staf dari aplikasi kini menampilkan semua role yang dikenal sistem (dulu pilihan *customer_service* selalu ditolak).
 

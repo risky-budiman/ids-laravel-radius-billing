@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.23.0] - 2026-12-09
+
+### Fitur baru
+- **api:** Staff app follows the web's access rules per role
+
 ## [v1.22.2] - 2026-12-09
 
 ### Perbaikan
