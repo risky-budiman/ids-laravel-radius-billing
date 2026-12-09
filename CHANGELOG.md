@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.25.0] - 2026-12-09
+
+### Fitur baru
+- **api:** Staff app can search ONUs across all ports of an OLT and rename an ONU
+
 ## [v1.24.1] - 2026-12-09
 
 ### Peningkatan

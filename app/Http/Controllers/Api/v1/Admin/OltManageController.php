@@ -93,6 +93,47 @@ class OltManageController extends Controller
         ]);
     }
 
+    /**
+     * Cari ONU di semua port satu OLT (MAC/SN, nama, deskripsi, posisi, pelanggan) dari hasil pindai port terakhir
+     * (cache 10 menit, sama dengan halaman port web). Port yang belum dipindai dilaporkan di `unscanned`.
+     */
+    public function searchOnus(Request $request, Olt $olt)
+    {
+        $q = mb_strtolower(trim((string) $request->query('q', '')));
+        $norm = fn ($sn) => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $sn));
+        $customers = \App\Models\Customer::whereNotNull('onu_sn')->get(['id', 'customer_code', 'name', 'onu_sn', 'olt_id'])
+            ->keyBy(fn ($c) => $norm($c->onu_sn));
+
+        $rows = [];
+        $unscanned = [];
+        foreach ($olt->ponPorts()->orderBy('slot')->orderBy('pon_port')->get() as $port) {
+            $onus = \Illuminate\Support\Facades\Cache::get("olt_port_data_{$port->id}");
+            if (! is_array($onus)) {
+                $unscanned[] = "PON {$port->slot}/{$port->pon_port}";
+                continue;
+            }
+            foreach ($onus as $onu) {
+                $c = $customers[$norm($onu['sn'] ?? '')] ?? null;
+                $hay = mb_strtolower(implode(' ', [$onu['sn'] ?? '', $norm($onu['sn'] ?? ''), $onu['name'] ?? '', $onu['description'] ?? '',
+                    $onu['index'] ?? '', $c?->customer_code, $c?->name]));
+                if ($q !== '' && ! str_contains($hay, $q)) {
+                    continue;
+                }
+                $rows[] = $onu + [
+                    'port_id' => $port->id,
+                    'port_label' => "PON {$port->slot}/{$port->pon_port}",
+                    'customer' => $c ? ['id' => $c->id, 'code' => $c->customer_code, 'name' => $c->name,
+                        'linked' => (int) $c->olt_id === (int) $olt->id, 'via' => 'sn'] : null,
+                ];
+                if (count($rows) >= 200) {
+                    break 2;
+                }
+            }
+        }
+
+        return response()->json(['onus' => $rows, 'unscanned' => $unscanned]);
+    }
+
     private function oltRow(Olt $o, array $statuses): array
     {
         $type = (string) $o->olt_type;

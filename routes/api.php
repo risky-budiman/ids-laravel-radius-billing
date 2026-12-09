@@ -176,6 +176,8 @@ Route::prefix('v1/admin')->name('api.admin.')->group(function () {
         Route::get('/olts/{olt}/ports/{port}/pending', [$oltWeb, 'pendingOnus'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.pending');
         Route::post('/olts/{olt}/ports/{port}/allow', [$oltWeb, 'allowOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.allow');
         Route::post('/olts/{olt}/ports/{port}/reboot', [$oltWeb, 'rebootOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.reboot');
+        Route::get('/olts/{olt}/onus/search', [$oltApi, 'searchOnus'])->whereNumber('olt')->middleware('admin.can:olts.get-port-data');
+        Route::post('/olts/{olt}/ports/{port}/info', [$oltWeb, 'updateOnuInfo'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.info');
         Route::post('/olts/{olt}/ports/{port}/delete', [$oltWeb, 'deleteOnu'])->whereNumber(['olt', 'port'])->middleware('admin.can:olts.onus.delete');
         Route::get('/noc/linking', [$oltApi, 'linking'])->middleware('admin.can:noc.linking');
         Route::post('/noc/link', [$nocWeb, 'link'])->middleware('admin.can:noc.link');

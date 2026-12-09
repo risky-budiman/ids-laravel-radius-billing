@@ -83,6 +83,27 @@ class AdminApiOltManagementTest extends TestCase
         $this->assertSame($olt->id, (int) $c->fresh()->olt_id);
     }
 
+    public function test_search_onus_across_ports(): void
+    {
+        Sanctum::actingAs($this->staff('teknisi'));
+        $olt = Olt::create($this->oltBody());
+        $p1 = OltPonPort::create(['olt_id' => $olt->id, 'slot' => 0, 'pon_port' => 1, 'status' => 'active']);
+        OltPonPort::create(['olt_id' => $olt->id, 'slot' => 0, 'pon_port' => 2, 'status' => 'active']);
+        $c = Customer::factory()->create(['onu_sn' => 'E8:68:19:02:FF:70', 'name' => 'Budi Santoso']);
+        Cache::put("olt_port_data_{$p1->id}", [
+            ['index' => '1.1.1.1', 'name' => 'onu-a', 'sn' => 'E8:68:19:02:FF:70', 'status' => 'online', 'signal' => -21.5],
+            ['index' => '1.1.1.2', 'name' => 'onu-b', 'sn' => 'AA:BB:CC:DD:EE:FF', 'status' => 'offline', 'signal' => 'N/A'],
+        ]);
+
+        $res = $this->getJson("/api/v1/admin/olts/{$olt->id}/onus/search?q=budi")->assertOk();
+        $this->assertCount(1, $res->json('onus'));
+        $this->assertSame([$p1->id, $c->id], [$res->json('onus.0.port_id'), $res->json('onus.0.customer.id')]);
+        $this->assertSame(['PON 0/2'], $res->json('unscanned'));
+
+        $this->assertCount(1, $this->getJson("/api/v1/admin/olts/{$olt->id}/onus/search?q=aabbcc")->json('onus'));   // MAC tanpa titik dua
+        $this->assertCount(2, $this->getJson("/api/v1/admin/olts/{$olt->id}/onus/search")->json('onus'));
+    }
+
     public function test_teknisi_views_but_cannot_change_olts(): void
     {
         $olt = Olt::create($this->oltBody());

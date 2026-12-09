@@ -254,6 +254,8 @@ Di aplikasi Admin Portal, menu **NOC** punya tombol **Kelola OLT & ONU**:
 - Form OLT sama dengan web: tipe, IP, SNMP v1/v2c/v3, akses web HSGQ, keterangan, aktif. Saat mengubah, community/password yang dikosongkan tetap memakai yang lama, dan kredensial tidak pernah dikirim ke aplikasi.
 - OLT yang masih dipakai pelanggan tidak bisa dihapus; aplikasi menampilkan alasannya.
 - **Port PON → daftar ONU** (sinyal, SN/MAC, pelanggan yang cocok), **Pindai ulang**, **Reboot** dan **Hapus ONU** dengan konfirmasi.
+- **Pencarian** (mulai v1.25.0): daftar OLT (nama, IP, tipe); daftar ONU di satu port (MAC/SN dengan atau tanpa titik dua, nama, deskripsi, pelanggan); dan **Cari ONU di semua port** pada detail OLT. Pencarian semua port memakai hasil pindai port terakhir (10 menit); port yang belum dipindai disebutkan.
+- **Detail ONU** (ketuk ONU): status, redaman Rx, nama, MAC/SN, posisi, deskripsi, tipe/vendor, jarak, daya Tx, suhu, tegangan, bias, waktu terdaftar, waktu & alasan terakhir putus, dan pelanggannya, sama dengan panel detail di halaman port web. Data Tx/suhu/tegangan/alasan putus hanya ada bila akses web OLT HSGQ diisi. Dari detail: **Ubah nama & deskripsi** (tersimpan di OLT), **Reboot**, **Hapus dari OLT**.
 - **ONU menunggu izin** dan **Izinkan** (OLT HSGQ dengan akses web).
 - **Penautan ONU**: tab Usulan / Belum / Tertaut, **Tautkan semua usulan**, pilih pelanggan untuk ONU yang belum tertaut, **Lepas** tautan.
 
