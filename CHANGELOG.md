@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.22.0] - 2026-12-09
+
+### Fitur baru
+- **auth:** Trust this device for 30 days after two-step verification
+
 ## [v1.21.1] - 2026-12-02
 
 ### Peningkatan

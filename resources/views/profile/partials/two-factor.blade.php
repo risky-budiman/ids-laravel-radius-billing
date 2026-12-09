@@ -38,6 +38,15 @@
                 <input type="password" name="two_factor_password" class="input" placeholder="Password Anda" autocomplete="current-password" required>
                 <button class="btn-secondary btn-sm">Buat ulang kode cadangan</button>
             </form>
+            <form method="POST" action="{{ route('two-factor.trusted-devices.revoke') }}" class="space-y-2 rounded-lg border border-surface-200 p-4 dark:border-surface-700"
+                  onsubmit="return confirm('Cabut semua perangkat tepercaya? Setiap perangkat akan diminta kode 6 digit lagi saat masuk.')">
+                @csrf
+                <p class="text-sm font-medium text-surface-900 dark:text-white">Perangkat tepercaya
+                    @if(app(\App\Services\TwoFactorService::class)->isTrustedDevice(request(), $u))<span class="badge-success ml-1">Perangkat ini tepercaya</span>@endif</p>
+                <p class="text-xs text-surface-500">Perangkat yang dicentang "Percayai perangkat ini" tidak diminta kode selama {{ \App\Services\TwoFactorService::TRUST_DAYS }} hari. Cabut bila HP/laptop hilang atau pernah login di komputer orang lain.</p>
+                <input type="password" name="two_factor_password" class="input" placeholder="Password Anda" autocomplete="current-password" required>
+                <button class="btn-secondary btn-sm">Cabut semua perangkat tepercaya</button>
+            </form>
             @unless($required)
                 <form method="POST" action="{{ route('two-factor.disable') }}" class="space-y-2 rounded-lg border border-surface-200 p-4 dark:border-surface-700"
                       onsubmit="return confirm('Nonaktifkan verifikasi dua langkah?')">

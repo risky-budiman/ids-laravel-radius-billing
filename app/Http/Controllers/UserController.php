@@ -169,6 +169,12 @@ class UserController extends Controller
     public function resetSessions(User $user)
     {
         $user->sessions()->delete();
+        // Juga cabut "Ingat saya" & perangkat tepercaya 2FA, agar perangkat lama benar-benar harus login ulang
+        $user->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+        if ($user->hasTwoFactor()) {
+            app(\App\Services\TwoFactorService::class)->revokeTrustedDevices($user, 'Reset sesi oleh ' . auth()->user()->name);
+        }
+
         return back()->with('success', "{$user->name} dikeluarkan dari semua perangkat.");
     }
 

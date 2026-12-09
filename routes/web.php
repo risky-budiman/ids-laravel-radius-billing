@@ -717,6 +717,7 @@ Route::prefix('admin')->middleware(['auth:web', 'role:administrator,admin,teknis
     Route::post('/profile/two-factor/confirm', [\App\Http\Controllers\TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
     Route::post('/profile/two-factor/cancel', [\App\Http\Controllers\TwoFactorController::class, 'cancelSetup'])->name('two-factor.cancel');
     Route::post('/profile/two-factor/disable', [\App\Http\Controllers\TwoFactorController::class, 'disable'])->middleware('throttle:10,1')->name('two-factor.disable');
+    Route::post('/profile/two-factor/trusted-devices/revoke', [\App\Http\Controllers\TwoFactorController::class, 'revokeTrustedDevices'])->middleware('throttle:10,1')->name('two-factor.trusted-devices.revoke');
     Route::post('/profile/two-factor/recovery', [\App\Http\Controllers\TwoFactorController::class, 'regenerateRecovery'])->middleware('throttle:10,1')->name('two-factor.recovery');
     // Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

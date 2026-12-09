@@ -24,6 +24,11 @@
                    placeholder="XXXX-XXXX" :disabled="!recovery" :required="recovery">
             <p class="help-text">Salah satu kode cadangan yang disimpan saat mengaktifkan verifikasi. Setiap kode hanya berlaku sekali.</p>
         </div>
+        <label for="trust_device" class="flex items-start gap-2.5 cursor-pointer select-none">
+            <input id="trust_device" type="checkbox" name="trust_device" value="1" class="mt-0.5 w-4 h-4 rounded border-surface-300 dark:border-surface-600 dark:bg-surface-800 text-primary-600 focus:ring-primary-500">
+            <span class="text-sm text-surface-600 dark:text-surface-400">Percayai perangkat ini selama {{ \App\Services\TwoFactorService::TRUST_DAYS }} hari
+                <span class="block text-xs text-surface-500">Kode tidak diminta lagi di perangkat ini. Jangan dicentang di komputer bersama.</span></span>
+        </label>
         <button class="btn-primary w-full justify-center" :disabled="loading"><span x-text="loading ? 'Memeriksa…' : 'Masuk'"></span></button>
         <div class="flex items-center justify-between text-sm">
             <button type="button" class="font-medium text-primary-600 hover:underline dark:text-primary-400" @click="recovery = !recovery; $nextTick(() => (recovery ? $refs.rc : $refs.c)?.focus())"

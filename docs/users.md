@@ -137,6 +137,13 @@ Selain password, masuk memerlukan **kode 6 digit** dari aplikasi authenticator d
 
 **Saat masuk:** setelah password benar, halaman meminta kode 6 digit (atau *HP hilang? Pakai kode cadangan*). Akun belum dianggap masuk sebelum kode benar. Kode berlaku ±30 detik dan **tidak bisa dipakai dua kali**; 5 kode salah → tunggu 1 menit; halaman kode berlaku 10 menit. Kode salah & pemakaian kode cadangan tercatat di Log Aktivitas.
 
+**Percayai perangkat ini (30 hari):** di halaman kode ada centang *Percayai perangkat ini selama 30 hari*. Bila dicentang, perangkat/browser itu **tidak diminta kode 6 digit lagi** selama 30 hari (password tetap diminta bila sesi habis; centang juga **Ingat saya** di halaman login agar jarang perlu login). Perangkat lain tetap diminta kode.
+- Jangan dicentang di komputer bersama / milik orang lain.
+- Tanda perangkat tepercaya otomatis **tidak berlaku** bila: password diganti, 2FA dinonaktifkan/direset, lewat 30 hari, atau dicabut.
+- **Profil › Verifikasi dua langkah › Cabut semua perangkat tepercaya** (dengan password): semua perangkat, termasuk yang sedang dipakai, diminta kode lagi saat masuk berikutnya. Lakukan bila HP/laptop hilang.
+- Tombol **Reset sesi** administrator (Kelola Staf) juga mencabut *Ingat saya* dan semua perangkat tepercaya staf itu.
+- Tercatat di Log Aktivitas: perangkat ditandai tepercaya, dan pencabutan.
+
 **Administrator (Kelola Staf):**
 - **Wajib untuk role** — centang role yang wajib 2FA (bawaan: tidak ada). Staf role itu yang belum mengaktifkan hanya bisa membuka **Profil** sampai mengaktifkannya, dan tidak bisa menonaktifkannya sendiri.
 - Lencana **2FA** / **2FA belum** di daftar staf; tombol **2FA** mereset verifikasi staf yang kehilangan HP & kode cadangan (staf itu lalu mengaktifkan ulang).
@@ -149,7 +156,7 @@ Secret disimpan terenkripsi (APP_KEY — jangan diganti), kode cadangan hanya se
 
 - **Log Aktivitas**: administrator memantau perubahan penting (keuangan, pengaturan, OLT, role) di menu **Log Aktivitas**.
 - **Verifikasi dua langkah**: lihat bagian di atas; disarankan wajib untuk Administrator & Admin.
-- **Blokir akses**: bila staf berhenti bekerja, **nonaktifkan** akunnya daripada menghapus, agar riwayat transaksi tetap terjaga. Tombol **Reset sesi** mengeluarkan akun dari semua perangkat.
+- **Blokir akses**: bila staf berhenti bekerja, **nonaktifkan** akunnya daripada menghapus, agar riwayat transaksi tetap terjaga. Tombol **Reset sesi** mengeluarkan akun dari semua perangkat (termasuk *Ingat saya* dan perangkat tepercaya 2FA).
 
 ---
 *Peringatan: jangan membagikan satu akun Administrator ke lebih dari satu orang — buat akun terpisah agar setiap perubahan bisa ditelusuri.*

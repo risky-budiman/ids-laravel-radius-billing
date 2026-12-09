@@ -88,7 +88,9 @@ class LoginRequest extends FormRequest
         ];
 
         // Staf dengan verifikasi dua langkah: cek password TANPA login, lalu minta kode 6 digit
-        if ($user && $user->role !== \App\Models\User::ROLE_CUSTOMER && $user->hasTwoFactor()) {
+        // (kecuali di perangkat yang ditandai "Percayai perangkat ini" dan masih berlaku)
+        if ($user && $user->role !== \App\Models\User::ROLE_CUSTOMER && $user->hasTwoFactor()
+            && ! app(\App\Services\TwoFactorService::class)->isTrustedDevice($this, $user)) {
             if (! Auth::validate($credentials)) {
                 RateLimiter::hit($this->throttleKey());
                 RateLimiter::hit($this->accountThrottleKey(), self::ACCOUNT_DECAY_SECONDS);

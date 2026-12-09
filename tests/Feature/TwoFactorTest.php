@@ -103,6 +103,98 @@ class TwoFactorTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_trusted_device_skips_code_until_expired_or_revoked(): void
+    {
+        $user = $this->staff();
+        [$secret] = $this->enable($user);
+        $name = TwoFactorService::trustCookieName($user);
+        $login = fn () => $this->post(route('login'), ['login' => $user->email, 'password' => 'rahasia-123']);
+
+        // Tanpa centang: tidak ada cookie
+        $login();
+        $this->post(route('two-factor.verify'), ['code' => Totp::code($secret, Totp::currentStep())])->assertCookieMissing($name);
+        auth()->logout();
+
+        // Dengan centang: cookie terbit, login berikutnya di perangkat ini tanpa kode
+        $login();
+        $res = $this->post(route('two-factor.verify'), ['code' => Totp::code($secret, Totp::currentStep() + 1), 'trust_device' => '1']);
+        $res->assertCookie($name);
+        $trust = $res->getCookie($name)->getValue();
+        $this->assertTrue(ActivityLog::where('action', 'two_factor_device_trusted')->exists());
+        auth()->logout();
+        $this->flushSession();
+
+        $this->withCookie($name, $trust);
+        $login()->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($user);
+        auth()->logout();
+
+        // Password salah tetap ditolak walau perangkat tepercaya
+        $this->post(route('login'), ['login' => $user->email, 'password' => 'salah'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        // Cookie palsu / milik akun lain tidak berlaku
+        $other = $this->staff();
+        $this->enable($other);
+        $this->withCookie(TwoFactorService::trustCookieName($other), $trust);
+        $this->post(route('login'), ['login' => $other->email, 'password' => 'rahasia-123'])->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+        $this->flushSession();
+        $this->withCookie($name, now()->addDays(5)->getTimestamp() . '|' . str_repeat('a', 64));
+        $login()->assertRedirect(route('two-factor.challenge'));
+        $this->flushSession();
+
+        // Kedaluwarsa setelah TRUST_DAYS
+        $this->withCookie($name, $trust);
+        $this->travel(TwoFactorService::TRUST_DAYS + 1)->days();
+        $login()->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+        $this->travelBack();
+        $this->flushSession();
+
+        // Dicabut pemilik (password wajib) → perangkat diminta kode lagi
+        $this->actingAs($user)->post(route('two-factor.trusted-devices.revoke'), ['two_factor_password' => 'salah'])->assertSessionHasErrors('two_factor_password');
+        $this->post(route('two-factor.trusted-devices.revoke'), ['two_factor_password' => 'rahasia-123'])->assertSessionHas('success');
+        $this->assertTrue(ActivityLog::where('action', 'two_factor_trusted_devices_revoked')->exists());
+        auth()->logout();
+        $this->flushSession();
+        $this->withCookie($name, $trust);
+        $login()->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+    }
+
+    public function test_trusted_device_invalidated_by_password_change_and_reset_sessions(): void
+    {
+        $user = $this->staff();
+        [$secret] = $this->enable($user);
+        $name = TwoFactorService::trustCookieName($user);
+        $trust = function () use ($user, $secret, $name) {
+            $this->flushSession();
+            $this->post(route('login'), ['login' => $user->email, 'password' => 'rahasia-123']);
+            $user->refresh()->forceFill(['two_factor_last_step' => null])->save();
+            $value = $this->post(route('two-factor.verify'), ['code' => Totp::code($secret, Totp::currentStep()), 'trust_device' => '1'])->getCookie($name)->getValue();
+            auth()->logout();
+            $this->flushSession();
+
+            return $value;
+        };
+
+        $cookie = $trust();
+        $user->refresh()->update(['password' => 'rahasia-baru-123']);
+        $this->withCookie($name, $cookie);
+        $this->post(route('login'), ['login' => $user->email, 'password' => 'rahasia-baru-123'])->assertRedirect(route('two-factor.challenge'));
+        $user->refresh()->update(['password' => 'rahasia-123']);
+
+        $cookie = $trust();
+        $admin = $this->staff('administrator');
+        $this->actingAs($admin)->post(route('users.reset-sessions', $user))->assertSessionHas('success');
+        auth()->logout();
+        $this->flushSession();
+        $this->withCookie($name, $cookie);
+        $this->post(route('login'), ['login' => $user->email, 'password' => 'rahasia-123'])->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+    }
+
     public function test_pending_login_expires_and_wrong_password_never_reaches_code_page(): void
     {
         $user = $this->staff();

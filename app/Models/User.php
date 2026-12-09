@@ -37,6 +37,7 @@ class User extends Authenticatable
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'two_factor_trust_salt',
     ];
 
     // Role Constants
@@ -213,7 +214,7 @@ class User extends Authenticatable
     /** Secret & kode cadangan 2FA tidak pernah tertulis di Log Aktivitas (aktif/nonaktif dicatat terpisah). */
     public function activityRedactedFields(): array
     {
-        return ['two_factor_secret', 'two_factor_recovery_codes'];
+        return ['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_trust_salt'];
     }
 
     /** Pemakaian kode 2FA (langkah waktu / sisa kode cadangan) saat login bukan perubahan akun: tidak dicatat. */
@@ -221,7 +222,7 @@ class User extends Authenticatable
     {
         $changed = array_keys($this->exists && $this->wasChanged() ? $this->getChanges() : $this->getDirty());
 
-        return ! $this->exists || array_diff($changed, ['two_factor_last_step', 'two_factor_recovery_codes', 'remember_token', 'updated_at']) !== [] || $changed === [];
+        return ! $this->exists || array_diff($changed, ['two_factor_last_step', 'two_factor_recovery_codes', 'two_factor_trust_salt', 'remember_token', 'updated_at']) !== [] || $changed === [];
     }
 
     /** Verifikasi dua langkah aktif (secret sudah dikonfirmasi dengan kode dari aplikasi authenticator). */

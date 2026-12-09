@@ -8,6 +8,7 @@ use App\Services\TwoFactorService;
 use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
@@ -64,6 +65,11 @@ class TwoFactorController extends Controller
         $request->session()->forget('two_factor_login');
         Auth::login($user, $remember);
         $request->session()->regenerate();
+
+        if ($request->boolean('trust_device')) {
+            Cookie::queue($this->twoFactor->trustCookie($user));
+            ActivityLog::log('two_factor_device_trusted', "{$user->name} menandai perangkat ini tepercaya selama " . TwoFactorService::TRUST_DAYS . ' hari.', $user);
+        }
 
         if ($via === 'recovery') {
             $left = count((array) $user->fresh()->two_factor_recovery_codes);
@@ -124,6 +130,21 @@ class TwoFactorController extends Controller
         $this->twoFactor->disable($user, 'oleh pemilik akun');
 
         return redirect()->to(route('profile.edit') . '#verifikasi-dua-langkah')->with('success', 'Verifikasi dua langkah dinonaktifkan.');
+    }
+
+    /** Cabut semua perangkat tepercaya: semua perangkat (termasuk yang ini) diminta kode 6 digit lagi saat masuk. */
+    public function revokeTrustedDevices(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->hasTwoFactor(), 422);
+        if (! Hash::check((string) $request->validate(['two_factor_password' => 'required|string'])['two_factor_password'], $user->password)) {
+            return back()->withErrors(['two_factor_password' => 'Password salah.']);
+        }
+        $this->twoFactor->revokeTrustedDevices($user, 'oleh pemilik akun');
+        Cookie::queue(Cookie::forget(TwoFactorService::trustCookieName($user)));
+
+        return redirect()->to(route('profile.edit') . '#verifikasi-dua-langkah')
+            ->with('success', 'Semua perangkat tepercaya dicabut. Saat masuk berikutnya, setiap perangkat diminta kode 6 digit lagi.');
     }
 
     public function regenerateRecovery(Request $request)

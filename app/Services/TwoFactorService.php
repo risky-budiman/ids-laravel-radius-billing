@@ -6,15 +6,19 @@ use App\Models\ActivityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Totp;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Cookie;
 
 /** Verifikasi dua langkah staf: aktifkan, verifikasi kode / kode cadangan, kewajiban per role. */
 class TwoFactorService
 {
     public const REQUIRED_KEY = 'two_factor_required_roles';
     public const RECOVERY_COUNT = 8;
+    /** "Percayai perangkat ini": berapa hari kode 6 digit tidak diminta lagi di perangkat itu. */
+    public const TRUST_DAYS = 30;
     public const STAFF_ROLES = [User::ROLE_ADMINISTRATOR, User::ROLE_ADMIN, User::ROLE_KASIR, User::ROLE_TEKNISI, User::ROLE_SALES, User::ROLE_CS, User::ROLE_HR];
 
     public static function issuer(): string
@@ -68,7 +72,8 @@ class TwoFactorService
 
     public function disable(User $user, string $reason): void
     {
-        $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_step' => null])->save();
+        $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_step' => null,
+            'two_factor_trust_salt' => Str::random(40)])->save();
         ActivityLog::log('two_factor_disabled', "Verifikasi dua langkah {$user->name} dinonaktifkan ({$reason}).", $user);
     }
 
@@ -109,5 +114,52 @@ class TwoFactorService
         }
 
         return null;
+    }
+
+    // ------------------------------------------------------------------ perangkat tepercaya
+
+    public static function trustCookieName(User $user): string
+    {
+        return 'tfa_trusted_' . $user->id;
+    }
+
+    /**
+     * Tanda tangan cookie perangkat tepercaya. Terikat ke akun, masa berlaku, secret 2FA, hash password, dan salt
+     * per akun: ganti password, reset/nonaktif 2FA, atau "Cabut semua perangkat" membuat semua cookie lama tidak berlaku.
+     */
+    private function trustSignature(User $user, int $expires): string
+    {
+        $data = implode('|', [$user->id, $expires, (string) $user->two_factor_secret, (string) $user->getAuthPassword(), (string) $user->two_factor_trust_salt]);
+
+        return hash_hmac('sha256', $data, (string) config('app.key'));
+    }
+
+    /** Cookie (terenkripsi oleh EncryptCookies, HttpOnly) yang menandai perangkat ini tepercaya selama TRUST_DAYS. */
+    public function trustCookie(User $user): Cookie
+    {
+        $expires = now()->addDays(self::TRUST_DAYS)->getTimestamp();
+
+        return cookie(self::trustCookieName($user), $expires . '|' . $this->trustSignature($user, $expires), self::TRUST_DAYS * 24 * 60);
+    }
+
+    public function isTrustedDevice(Request $request, User $user): bool
+    {
+        $value = $request->cookie(self::trustCookieName($user));
+        if (! is_string($value) || ! preg_match('/^(\d+)\|([a-f0-9]{64})$/', $value, $m)) {
+            return false;
+        }
+        $expires = (int) $m[1];
+        if ($expires < now()->getTimestamp() || $expires > now()->addDays(self::TRUST_DAYS)->getTimestamp()) {
+            return false;
+        }
+
+        return hash_equals($this->trustSignature($user, $expires), $m[2]);
+    }
+
+    /** Cabut semua perangkat tepercaya akun ini: perangkat mana pun diminta kode 6 digit lagi saat masuk. */
+    public function revokeTrustedDevices(User $user, string $reason): void
+    {
+        $user->forceFill(['two_factor_trust_salt' => Str::random(40)])->save();
+        ActivityLog::log('two_factor_trusted_devices_revoked', "Semua perangkat tepercaya {$user->name} dicabut ({$reason}).", $user);
     }
 }
