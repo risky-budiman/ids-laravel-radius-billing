@@ -140,6 +140,7 @@ Deteksi port PON hanya mengambil antarmuka `gpon-olt_s/s/p` / `gpon_s/s/p`; port
 Klik **Kelola** pada kartu OLT:
 - ringkasan **uptime, CPU, suhu**, ONU online/total (dan offline), pelanggan terhubung & sinyal kritis;
 - **kartu per port PON**: jumlah ONU, online, kritis, rata-rata Rx dan bar sebaran sinyal — terisi otomatis dari hasil pindai terakhir; **Pindai semua port** membaca ulang langsung dari OLT (berurutan per port);
+- **Cari ONU** (mulai v1.27.0): satu kolom pencarian untuk semua port OLT — MAC/SN (boleh tanpa titik dua, mis. `e868190`), nama, deskripsi, posisi (`1/1/3:12`) atau nama/kode pelanggan; minimal 2 huruf, maks 100 hasil. Memakai hasil baca port yang sama dengan kartu port, jadi tidak membebani OLT. Klik hasil → halaman port dengan pencarian terisi dan detail ONU langsung terbuka bila hasilnya satu;
 - **Info perangkat**: tipe, teknologi, IP, versi SNMP; untuk HSGQ dengan akses web: model, firmware & serial number OLT;
 - **Tes koneksi**, **Perbarui** (baca status OLT langsung) dan **Ubah** (administrator); *Deteksi ulang port* untuk administrator.
 

@@ -2,6 +2,11 @@
 
 Riwayat perubahan per versi. Disusun otomatis dari riwayat commit oleh `php artisan app:generate-changelog --write`.
 
+## [v1.27.0] - 2026-12-10
+
+### Fitur baru
+- **olt:** Web OLT page can search ONUs across all ports and open the match on its port page
+
 ## [v1.26.2] - 2026-12-09
 
 ### Perbaikan

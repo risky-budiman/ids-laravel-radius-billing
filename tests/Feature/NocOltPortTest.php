@@ -98,6 +98,8 @@ class NocOltPortTest extends TestCase
             ->assertSee('40d 21h')->assertSee('9%')->assertSee('35°C')
             ->assertSee('HSGQ-E04ID')->assertSee('IR_V3.3.3ID')->assertSee('H4EG0001')
             ->assertSee('Port PON')->assertSee('Pindai semua port')
+            // Pencarian ONU di semua port
+            ->assertSee('Cari ONU')->assertSee('Di semua port OLT ini')
             // Panel lama yang tidak efisien sudah dibuang
             ->assertDontSee('Buat Port PON')->assertDontSee('Scan Unconfigured')->assertDontSee('ACTIVE &amp; OPERATIONAL', false)
             ->assertDontSee('rahasia-web');

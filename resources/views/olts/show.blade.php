@@ -195,6 +195,70 @@
             </section>
         @endif
 
+        {{-- Cari ONU di semua port OLT ini --}}
+        <section class="card" x-show="ports.length">
+            <div class="card-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h3 class="card-title">Cari ONU</h3>
+                    <p class="text-xs text-surface-500">Di semua port OLT ini: MAC/SN, nama, deskripsi, posisi, atau pelanggan.</p>
+                </div>
+                <div class="relative w-full sm:w-80">
+                    <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-400" />
+                    <input type="search" x-model.debounce.200ms="q" class="input pl-9" placeholder="Contoh: E8:68:19, budi, 1/1/3:12" aria-label="Cari ONU di semua port">
+                </div>
+            </div>
+            <template x-if="q.trim().length >= 2">
+                <div>
+                    <p class="px-5 pt-3 text-xs text-surface-500" x-show="pending()" x-cloak>
+                        Masih membaca <span x-text="pending()"></span> port; hasil bertambah setelah selesai.
+                    </p>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="text-left text-xs uppercase tracking-wide text-surface-500">
+                                <tr class="border-b border-surface-200 dark:border-surface-800">
+                                    <th class="px-5 py-2 font-medium">Port</th>
+                                    <th class="px-3 py-2 font-medium">Posisi</th>
+                                    <th class="px-3 py-2 font-medium">MAC/SN</th>
+                                    <th class="px-3 py-2 font-medium">Nama · deskripsi</th>
+                                    <th class="px-3 py-2 font-medium">Pelanggan</th>
+                                    <th class="px-3 py-2 font-medium">Status</th>
+                                    <th class="px-5 py-2 font-medium text-right">Rx (dBm)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-surface-100 dark:divide-surface-800">
+                                <template x-for="r in results()" :key="r.port.id + '-' + (r.index || r.sn)">
+                                    <tr class="cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/50" @click="window.location = openUrl(r)">
+                                        <td class="px-5 py-2.5 whitespace-nowrap"><a :href="openUrl(r)" class="font-medium text-primary-700 dark:text-primary-300 hover:underline" x-text="r.port.label"></a></td>
+                                        <td class="px-3 py-2.5 whitespace-nowrap font-mono text-xs" x-text="position(r)"></td>
+                                        <td class="px-3 py-2.5 whitespace-nowrap font-mono text-xs" x-text="r.sn || '—'"></td>
+                                        <td class="px-3 py-2.5 min-w-[12rem]">
+                                            <span x-text="r.name || '—'"></span>
+                                            <span class="block text-xs text-surface-500" x-show="r.description" x-text="r.description"></span>
+                                        </td>
+                                        <td class="px-3 py-2.5 min-w-[10rem]">
+                                            <template x-if="r.customer">
+                                                <a :href="r.customer.url" @click.stop class="hover:underline">
+                                                    <span class="text-primary-700 dark:text-primary-300" x-text="r.customer.name"></span>
+                                                    <span class="block font-mono text-[11px] text-surface-500" x-text="r.customer.code"></span>
+                                                </a>
+                                            </template>
+                                            <span x-show="!r.customer" class="text-xs text-surface-400">Belum ditautkan</span>
+                                        </td>
+                                        <td class="px-3 py-2.5 whitespace-nowrap">
+                                            <span :class="isOnline(r) ? 'badge-success' : 'badge-gray'" x-text="r.status || '—'"></span>
+                                        </td>
+                                        <td class="px-5 py-2.5 text-right tabular-nums" :class="signalClass(num(r.signal))" x-text="num(r.signal) === null ? '—' : num(r.signal).toFixed(2)"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="px-5 py-6 text-center text-sm text-surface-500" x-show="!results().length && !pending()">Tidak ada ONU yang cocok.</p>
+                    <p class="px-5 py-2 text-xs text-surface-500 border-t border-surface-100 dark:border-surface-800" x-show="results().length >= 100">Menampilkan 100 hasil pertama; perjelas kata kunci.</p>
+                </div>
+            </template>
+        </section>
+
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
             {{-- Port PON --}}
             <section class="card xl:col-span-2">
@@ -317,7 +381,8 @@
     <script>
         function oltPorts(ports) {
             return {
-                ports: ports.map(p => ({ ...p, s: null, loading: false, error: '' })),
+                ports: ports.map(p => ({ ...p, s: null, onus: [], loading: false, error: '' })),
+                q: '',
                 scanning: false,
                 init() { this.scanAll(false); },
                 async scanAll(fresh) {
@@ -328,6 +393,7 @@
                             const r = await fetch(p.data + (fresh ? '?fresh=1' : ''), { headers: { 'Accept': 'application/json' } });
                             const d = await r.json();
                             if (d.status === 'error') throw new Error(d.message);
+                            p.onus = d.onus || [];
                             p.s = this.summarize(d.onus || []);
                         } catch (e) { p.error = 'Tidak terbaca'; }
                         p.loading = false;
@@ -344,6 +410,27 @@
                         avg: rx.length ? rx.reduce((a, b) => a + b, 0) / rx.length : null,
                     };
                 },
+                norm(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); },
+                position(o) { const p = String(o.index || '').split(/[.\/:]/).filter(Boolean); return p.length >= 4 ? p[0] + '/' + p[1] + '/' + p[2] + ':' + p[3] : (o.index || ''); },
+                isOnline(o) { return ['online', 'working', 'ready'].includes(String(o.status || '').toLowerCase()); },
+                num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; },
+                // Cari ONU di semua port yang sudah dibaca: MAC/SN (boleh tanpa titik dua), nama, deskripsi, posisi, pelanggan
+                results() {
+                    const q = this.q.toLowerCase().trim(), qn = this.norm(q);
+                    if (q.length < 2) return [];
+                    const out = [];
+                    for (const p of this.ports) {
+                        for (const o of p.onus) {
+                            const hit = [o.sn, o.name, o.description, o.customer?.name, o.customer?.code, this.position(o)]
+                                .some(v => String(v || '').toLowerCase().includes(q)) || (qn && this.norm(o.sn).includes(qn));
+                            if (hit) out.push({ ...o, port: p });
+                            if (out.length >= 100) return out;
+                        }
+                    }
+                    return out;
+                },
+                openUrl(r) { return r.port.url + '?q=' + encodeURIComponent(r.sn || r.name || ''); },
+                pending() { return this.ports.filter(p => p.loading || (!p.s && !p.error)).length; },
                 total(key) {
                     const done = this.ports.filter(p => p.s);
                     if (!done.length) return '—';

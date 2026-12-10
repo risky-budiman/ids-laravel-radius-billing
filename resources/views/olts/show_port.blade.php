@@ -436,7 +436,7 @@
                 onus: [], caps: null, loading: false, busy: false, error: '', descError: '', selected: null, cfg: null, cfgLoading: false, cfgError: '', cfgProfiles: { tcont: [], traffic: [], vlans: [] }, cfgBusy: false, cfgMsg: '', cfgMsgOk: false,
                 infoForm: { name: '', description: '' },
                 allowOpen: false, pending: [], pendingLoading: false, pendingError: '', allowForm: { mac: '', name: '', description: '' }, allowMsg: '', allowOk: false,
-                q: '', filter: 'all', sort: 'onu_id', dir: 1,
+                q: new URLSearchParams(location.search).get('q') || '', filter: 'all', sort: 'onu_id', dir: 1,
                 filters: [
                     { key: 'all', label: 'Semua' }, { key: 'online', label: 'Online' }, { key: 'offline', label: 'Offline' },
                     { key: 'critical', label: 'Kritis' }, { key: 'unlinked', label: 'Tanpa pelanggan' },
@@ -452,6 +452,8 @@
                         .then(d => {
                             if (d.status === 'error') throw new Error(d.message || 'OLT tidak merespons');
                             this.onus = d.onus || []; this.caps = d.capabilities || null; this.descError = d.description_error || '';
+                            // Datang dari pencarian di halaman OLT (?q=SN): satu hasil langsung dibuka detailnya
+                            if (!fresh && this.q && !this.selected) { const v = this.visible(); if (v.length === 1) this.openDetail(v[0]); }
                         })
                         .catch(e => { this.error = 'Gagal membaca ONU: ' + e.message + (this.onus.length ? ' — menampilkan data terakhir.' : ''); })
                         .finally(() => this.loading = false);
